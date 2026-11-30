@@ -1099,6 +1099,9 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
   }
   window.RobotbitBridge={
     snapshot(){return {connected,armed,steps:previewState.steps.slice(),sent:previewState.sent,speed:Number(ui.speed.value),device:bleDevice?.name||null};},
+    // Direct user-gesture API: avoids synthetic button clicks for Safari/beacio.
+    connect(){return connect('all');},
+    enable(){return enable();},
     stop(){return stop();},
     setSteps(steps){return setPreviewSteps(steps);},
     simulate(code,step=1){
