@@ -877,12 +877,16 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
     render();
   }
+  let firmwareRxBuffer='';
   function onFirmwareNotify(event){
     const data=event?.target?.value||event?.currentTarget?.value;
     if(!data)return;
     let message='';
     try{message=new TextDecoder().decode(data);}catch(e){return;}
-    for(const chunk of message.split(/[\r\n]+/)){
+    firmwareRxBuffer=(firmwareRxBuffer+message).slice(-256);
+    const lines=firmwareRxBuffer.split(/[\r\n]+/);
+    firmwareRxBuffer=lines.pop()||'';
+    for(const chunk of lines){
       const line=chunk.trim();
       if(line==='RB6'||line==='RB7'){
         firmwareDetected=true;
@@ -1111,7 +1115,21 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     },
     activity(){v5State.lastInput=Date.now();},
     limit(name,details){emitV5(name,details||{});},
-    motorDiagnostics(){return motorActivity();}
+    motorDiagnostics(){return motorActivity();},
+    async jog(code){
+      if(!Object.hasOwn(commandChannels,code)||!connected||!armed||gripAuto.running||sendingMove||document.hidden)return false;
+      sendingMove=true;
+      const previousSpeed=ui.speed.value;
+      v5State.lastInput=Date.now();
+      try{
+        if(previousSpeed!=='1'&&!await write('1'))return false;
+        if(!connected||!armed)return false;
+        return await write(code);
+      }finally{
+        if(connected&&armed&&previousSpeed!=='1')await write(previousSpeed);
+        sendingMove=false;
+      }
+    }
   };
   ['pointerdown','pointermove','keydown'].forEach(type=>{
     document.addEventListener(type,ev=>{
@@ -1464,7 +1482,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
   function onDisconnected() {
     connected=false; armed=false; bleWrite=null; bleNotify=null;
     resetMotorMotion();
-    firmwareDetected=false;updateFirmwareStatus();
+    firmwareDetected=false;firmwareRxBuffer='';updateFirmwareStatus();
     gripAuto.token++;clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
     gripAuto.running=false;gripAuto.waitingAck=false;
     stopTicker(); resetAxes();
@@ -1624,7 +1642,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     bleDevice.removeEventListener('gattserverdisconnected',onDisconnected);
     bleDevice.addEventListener('gattserverdisconnected',onDisconnected);
     bleWrite=writeChar;connected=true;armed=false;bleLastError=null;
-    firmwareDetected=false;bleNotify=null;
+    firmwareDetected=false;bleNotify=null;firmwareRxBuffer='';
     updateFirmwareStatus();updateBeacioUI();resetAxes();render();
     void setupFirmwareNotification(service);
     const name=device.name||'micro:bit';
