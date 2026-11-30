@@ -136,6 +136,29 @@
     stick.addEventListener('blur',()=>{if(pointers[i]===null)paint(0,true);});
     pads.push({stick,paint,clearGeometry(){geometry=null;}});
   }
+  const overlay=document.createElement('div');
+  overlay.className='quad-overlay';
+  overlay.id='quadOverlay';
+  overlay.hidden=true;
+  overlay.innerHTML=[
+    '<section class="quad-dialog" role="dialog" aria-modal="true" aria-labelledby="quadDialogTitle">',
+    '<button type="button" class="quad-btn icon quad-dialog-close" id="quadHelpClose" aria-label="Fechar ajuda">×</button>',
+    '<div class="quad-dialog-eyebrow">QUAD ENGINE · CONEXÃO</div>',
+    '<h2 id="quadDialogTitle">Sua garra, sob controle.</h2>',
+    '<p>Conecte a micro:bit e depois toque em <b>Habilitar</b>. Teste os quatro eixos um de cada vez antes de fazer movimentos combinados.</p>',
+    '<div class="quad-dialog-steps">',
+      '<div><span>01</span> No iPhone, ative o beacio e permita acesso ao site no Safari. No Android, use Chrome.</div>',
+      '<div><span>02</span> A micro:bit precisa executar um receptor Bluetooth UART. Se não aparecer, confira o projeto MakeCode e a configuração Bluetooth.</div>',
+      '<div><span>03</span> Comece no modo Preciso, movimente suavemente um analógico por vez e observe os limites da garra.</div>',
+      '<div><span>04</span> Tremor mesmo parada, estalos, aquecimento ou reinício indicam possível problema de alimentação ou mecânica. Interrompa os testes.</div>',
+    '</div>',
+    '<p class="quad-dialog-warning"><b>Segurança:</b> PARAR bloqueia comandos por software; não corta energia. A animação da garra é estimada pelos comandos, não por sensores.</p>',
+    '<div class="quad-dialog-actions">',
+      '<a class="quad-dialog-link" href="./bluetooth-test.html" target="_blank" rel="noopener noreferrer">Testar Bluetooth</a>',
+      '<a class="quad-dialog-link" href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/CONTROLE-SUAVE-V7.md" target="_blank" rel="noopener noreferrer">Calibrar motores</a>',
+    '</div></section>'
+  ].join('');
+  app.appendChild(overlay);
   window.RobotbitFourAxes={
     active:true,values,pointers,
     reset(){
@@ -147,19 +170,37 @@
   };
   document.body.appendChild(app);
   document.body.classList.add('quad-interface');
+  document.documentElement.classList.remove('quad-booting');
+  const help=$('quadHelp'),helpClose=$('quadHelpClose');
+  function showHelp(){
+    window.RobotbitFourAxes.reset();
+    if(bridge.snapshot().armed)void bridge.stop();
+    overlay.hidden=false;
+    helpClose.focus();
+  }
+  function hideHelp(){
+    overlay.hidden=true;
+    help.focus();
+  }
+  help.addEventListener('click',showHelp);
+  helpClose.addEventListener('click',hideHelp);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)hideHelp();});
+  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hideHelp();}});
 
   const connect=$('quadConnect'),enable=$('quadEnable'),disconnect=$('quadDisconnect');
   const stop=$('quadStop'),status=$('quadStatus'),statusText=$('quadStatusText');
-  const hint=$('quadHint');let lastMessage='';
+  const hint=$('quadHint'),link=$('quadLinkState');let lastMessage='',busy=false;
   function refresh(){
     const state=bridge.snapshot();
     status.dataset.state=state.armed?'armed':state.connected?'connected':'offline';
-    statusText.textContent=state.armed?'CONTROLE ATIVO':state.connected?'CONECTADO':'DESCONECTADO';
+    statusText.textContent=state.armed?'ATIVO':state.connected?'CONECTADO':busy?'PROCURANDO':'DESLIGADO';
     status.title=state.device||'Micro:bit não conectada';
-    connect.disabled=!!state.connected;
+    connect.disabled=!!state.connected||busy;
     enable.disabled=!state.connected||state.armed;
     disconnect.disabled=!state.connected;
     stop.classList.toggle('armed',!!state.armed);
+    const diag=bridge.motorDiagnostics?.();
+    link.textContent=state.connected&&diag?'BLE '+diag.latencyMs+'ms':'BLE —';
     app.querySelectorAll('[data-quad-speed]').forEach(el=>{
       el.setAttribute('aria-pressed',String(Number(el.dataset.quadSpeed)===state.speed));
     });
@@ -168,8 +209,15 @@
     }
   }
   connect.addEventListener('click',()=>{
-    // Direct requestDevice in the original user gesture, including Safari/beacio.
-    if(!connect.disabled)void bridge.connect();
+    if(connect.disabled||busy)return;
+    busy=true;refresh();
+    // Direct requestDevice call from a real tap keeps beacio permission active.
+    try{
+      Promise.resolve(bridge.connect()).catch(err=>{
+        console.error('Bluetooth error',err);
+        hint.textContent='Conexão indisponível. Toque em ? para verificar.';
+      }).finally(()=>{busy=false;refresh();});
+    }catch(err){busy=false;refresh();hint.textContent='Erro ao iniciar Bluetooth. Toque em ?';}
   });
   enable.addEventListener('click',()=>{
     if(!enable.disabled)void bridge.enable();
@@ -207,6 +255,19 @@
     }).observe(device,{childList:true,characterData:true,subtree:true});
   }
   window.addEventListener('robotbit:state',refresh);
+  window.addEventListener('robotbit:command',e=>{
+    const axis={L:0,R:0,B:1,F:1,D:2,U:2,O:3,C:3}[e.detail?.code];
+    if(!Number.isInteger(axis))return;
+    const el=pads[axis].stick.closest('.quad-card');
+    el.classList.add('quad-tx');
+    clearTimeout(el._quadTxTimer);
+    el._quadTxTimer=setTimeout(()=>el.classList.remove('quad-tx'),160);
+    if(axis===3){
+      // Purely illustrative. This angle is NOT physical servo telemetry.
+      const steps=Number(e.detail?.steps?.[3])||0;
+      el.style.setProperty('--q-jaw-gap',Math.min(11,Math.max(1,6-steps*.13))+'px');
+    }
+  });
   window.addEventListener('robotbit:ble',e=>{
     if(e.detail?.ok===false)hint.textContent='Falha Bluetooth. Verifique micro:bit e beacio.';
   });
