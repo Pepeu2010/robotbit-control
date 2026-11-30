@@ -261,3 +261,29 @@ html.quad-booting main.page{opacity:0!important}
  #quadController .quad-finger-left,#quadController .quad-finger-right,
  #quadController .quad-power-line>div{transition:none!important}
 }
+
+
+/* v6.1 layout hardening: keep every joystick perfectly circular. */
+#quadController .quad-stick{max-height:none!important;min-width:0;min-height:0}
+#quadController .quad-finger-left{transform:translateX(calc(0px - var(--q-jaw-gap,6px)))}
+#quadController .quad-card-meta .quad-claw-model{filter:drop-shadow(0 0 7px #ffbb8b35)}
+@media(max-width:640px) and (orientation:portrait){
+ #quadController .quad-stick{width:min(100%,210px,calc((100dvh - 340px)/2))!important;max-height:none!important}
+}
+@media(max-height:390px) and (orientation:landscape){
+ #quadController .quad-stick{width:min(100%,175px,calc(100dvh - 180px))!important;max-height:none!important}
+}
+@media(max-height:330px) and (orientation:landscape){
+ #quadController .quad-stick{width:min(100%,calc(100dvh - 160px))!important}
+}
+@media(max-height:540px) and (orientation:portrait){
+ #quadController .quad-header{padding:5px 7px}
+ #quadController .quad-card-head{min-height:29px}
+ #quadController .quad-card-title small{display:none}
+ #quadController .quad-index{display:none}
+ #quadController .quad-card-foot{min-height:18px;font-size:8px}
+ #quadController .quad-card{padding:5px 7px}
+ #quadController .quad-link-state{display:none}
+ #quadController .quad-stick{width:min(100%,calc((100dvh - 300px)/2))!important}
+}
+#quadController .quad-dialog a:focus-visible,#quadController .quad-dialog-close:focus-visible{outline:2px solid #9af3d3;outline-offset:3px}
