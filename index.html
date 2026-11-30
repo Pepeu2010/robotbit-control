@@ -526,6 +526,19 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
 .ble-report-footer{font-size:10px;color:#94afc9;margin-top:11px;line-height:1.65}
 @media(max-width:430px){.ble-details{grid-template-columns:1fr}.ble-helper-actions{gap:5px}.ble-mini-button{font-size:10px}}
 
+
+/* v5.2 — Safari beacio live status */
+.beacio-detect{margin:12px 0 2px;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#142a42;border:1px solid #365976;border-radius:12px;color:#daebff;min-width:0}
+.beacio-detect[hidden]{display:none!important}
+.beacio-detect>div{display:grid;gap:3px;flex:1;min-width:0}
+.beacio-detect strong{font-size:12px;font-weight:850;line-height:1.4}
+.beacio-detect small{font-size:10px;color:#a6bfdc;line-height:1.4}
+.beacio-light{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#e6b36b;box-shadow:0 0 9px #e2aa6080}
+.beacio-detect.ready{border-color:#38917d;background:linear-gradient(120deg,#153f3a,#153140)}
+.beacio-detect.ready .beacio-light{background:#59e6c3;box-shadow:0 0 11px #52edca}
+.beacio-detect.ready strong{color:#a1ffe0}
+.beacio-detect #beacioRefresh{flex:none;max-width:135px}
+@media(max-width:400px){.beacio-detect{flex-wrap:wrap}.beacio-detect #beacioRefresh{margin-left:19px}}
 </style>
   <link rel="stylesheet" href="./studio.css">
   <script defer src="./studio.js"></script>
@@ -535,7 +548,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   <header class="topbar">
     <div class="brandlock">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v7M11 11h10l2 6-7 4-7-4 2-6Z"/><path d="M9 17 5 23l3 5 5-5M23 17l4 6-3 5-5-5"/><circle cx="16" cy="15" r="1.2" fill="currentColor"/></svg></div>
-      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.1</div></div>
+      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.2</div></div>
     </div>
     <div class="landscape-dock" id="landscapeDock" aria-label="Conexão no modo horizontal"></div>
     <div class="top-actions">
@@ -562,6 +575,11 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
       <button type="button" class="btn secondary" id="disconnect" disabled>Sair</button>
     </div>
     <p id="device" class="device">Conecte a micro:bit. Por segurança, os controles começam bloqueados.</p>
+    <div class="beacio-detect" id="beacioDetect" role="status" aria-live="polite" hidden>
+      <span id="beacioLight" class="beacio-light" aria-hidden="true"></span>
+      <div><strong id="beacioTitle">Verificando beacio…</strong><small id="beacioHint">Aguardando suporte Bluetooth do Safari</small></div>
+      <button type="button" id="beacioRefresh" class="ble-mini-button" hidden>Recarregar Safari</button>
+    </div>
     <div class="ble-helper-actions" role="group" aria-label="Ferramentas Bluetooth">
       <button type="button" id="bleCheck" class="ble-mini-button">Ver diagnóstico</button>
       <a class="ble-mini-button" href="./bluetooth-test.html" target="_blank" rel="noopener noreferrer">Teste Bluetooth isolado</a>
@@ -676,7 +694,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     </div>
   </section>
   <button type="button" class="estop active" id="estop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="m12 3 9 16a2 2 0 0 1-1.7 3H4.7A2 2 0 0 1 3 19L12 3Z"/><path d="M12 9v5m0 4h.01"/></svg><span>CONTROLE BLOQUEADO</span></button>
-  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.1</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
+  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.2</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
 </main>
 
 <div class="help-overlay" id="iphoneHelpOverlay" hidden>
@@ -706,6 +724,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   const UART_WRITE = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
   const $ = id => document.getElementById(id);
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isIOSSafari=isIOS && /Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|DuckDuckGo|Instagram|FBAN|FBAV/.test(navigator.userAgent);
   if (isIOS) {
     document.documentElement.classList.add('ios');
     if (!navigator.bluetooth) document.documentElement.classList.add('needs-ble-extension');
@@ -716,11 +735,12 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   const helpDone=$('iphoneHelpDone'),helpX=$('iphoneHelpX'),helpDontShow=$('iphoneHelpDontShow');
   const helpSteps=$('iphoneHelpSteps'),helpStore=$('iphoneHelpStore'),helpDesc=$('iphoneHelpDesc');
   const seenKey='robotbit_iphone_help_v23';
-  let helpReturnFocus=null;
+  let helpReturnFocus=null,autoHelpActive=false;
   function savedHelpChoice(){try{return localStorage.getItem(seenKey)==='1';}catch(e){return false;}}
   function saveHelpChoice(){try{localStorage.setItem(seenKey,'1');}catch(e){}}
-  function showIphoneHelp(){
+  function showIphoneHelp(automatic=false){
     if(!helpOverlay.hidden)return;
+    autoHelpActive=automatic===true;
     if (armed) stop();
     helpReturnFocus=document.activeElement;
     const bluetoothReady=!!(navigator.bluetooth && typeof navigator.bluetooth.requestDevice==='function');
@@ -730,7 +750,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
       helpStore.hidden=true;
     }else{
       helpDesc.textContent='O Safari do iPhone não oferece Web Bluetooth nativamente. Para conectar à micro:bit sem sair do Safari, ative uma extensão que adiciona essa função.';
-      helpSteps.innerHTML='<li>Instale o <strong>beacio</strong> pela App Store (iOS 26.2 ou posterior).</li><li>Abra <strong>Ajustes → Apps → Safari → Extensões</strong> e ative beacio.</li><li>Autorize a extensão neste site, volte ao Safari e recarregue a página.</li><li>Toque em <strong>Conectar ao micro:bit</strong>, escolha a placa e depois <strong>Habilitar controle</strong>.</li>';
+      helpSteps.innerHTML='<li>Instale o <strong>beacio</strong> pela App Store e ative em Safari → Gerenciar Extensões.</li><li>Toque no beacio e escolha <strong>Permitir em Todos os Sites</strong> nas permissões do Safari.</li><li>Abra esta página diretamente no Safari (não em aba privada ou navegador interno de outro aplicativo).</li><li>Se a API ainda não surgir, recarregue a página. Depois toque em <strong>Conectar micro:bit</strong> e escolha a placa.</li>';
       helpStore.hidden=false;
     }
     helpOverlay.hidden=false;
@@ -741,10 +761,11 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     if(helpOverlay.hidden)return;
     if(helpDontShow.checked)saveHelpChoice();
     helpOverlay.hidden=true;
+    autoHelpActive=false;
     document.body.classList.remove('iphone-help-open');
     if(helpReturnFocus && helpReturnFocus.isConnected)helpReturnFocus.focus();
   }
-  helpButton.addEventListener('click',showIphoneHelp);
+  helpButton.addEventListener('click',()=>showIphoneHelp(false));
   helpDone.addEventListener('click',hideIphoneHelp);
   helpX.addEventListener('click',hideIphoneHelp);
   helpOverlay.addEventListener('click',ev=>{if(ev.target===helpOverlay)hideIphoneHelp();});
@@ -760,6 +781,66 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   const textEncoder = new TextEncoder();
   let bleDevice = null, bleWrite = null, connected = false, armed = false;
   let bleConnecting=false, bleStage='Aguardando', bleLastError=null;
+  let rememberedProbeRunning=false,autoReconnectAttempted=false,userDisconnected=false,lastBeacioReady=false;
+  let beacioAutostartTimer=null;
+  const beacioUI={root:$('beacioDetect'),light:$('beacioLight'),title:$('beacioTitle'),hint:$('beacioHint'),reload:$('beacioRefresh')};
+  beacioUI.root.hidden=!isIOSSafari;
+  beacioUI.reload.addEventListener('click',()=>location.reload());
+  function updateBeacioUI(){
+    if(!isIOS)return false;
+    const ready=window.isSecureContext && supportedBluetooth();
+    document.documentElement.classList.toggle('needs-ble-extension',!ready);
+    if(isIOSSafari){
+      beacioUI.root.hidden=false;
+      beacioUI.root.classList.toggle('ready',ready);
+      beacioUI.title.textContent=ready?'Web Bluetooth disponível no Safari':'beacio não detectado neste site';
+      beacioUI.hint.textContent=ready?
+        (connected?'Micro:bit conectada — habilite os motores para usar':'Extensão ativa. Selecione ou reconecte sua micro:bit.'):
+        'Ative beacio e permita acesso a este site no Safari.';
+      beacioUI.reload.hidden=ready;
+    }
+    if(ready && !lastBeacioReady){
+      if(isIOSSafari && !connected && !bleConnecting){
+        ui.device.textContent='Safari com Web Bluetooth disponível. Procurando micro:bit já autorizada...';
+      }
+      if(autoHelpActive)hideIphoneHelp();
+      if(isIOSSafari && !connected && !bleConnecting)void restoreGrantedMicrobit();
+    }
+    lastBeacioReady=ready;
+    return ready;
+  }
+  async function restoreGrantedMicrobit(){
+    if(!isIOSSafari||userDisconnected||connected||bleConnecting||rememberedProbeRunning||autoReconnectAttempted)return;
+    if(typeof navigator.bluetooth?.getDevices!=='function')return;
+    rememberedProbeRunning=true;
+    try{
+      const devices=await navigator.bluetooth.getDevices();
+      if(!Array.isArray(devices))return;
+      const micros=devices.filter(d=>/micro:bit/i.test(String(d.name||'')));
+      if(!micros.length){
+        if(!connected)ui.device.textContent='Safari pronto. Toque em Conectar micro:bit para autorizar a placa pela primeira vez.';
+        return;
+      }
+      if(micros.length>1){
+        bleUI.reconnect.hidden=false;
+        ui.device.textContent=micros.length+' micro:bits já autorizadas. Toque em Reconectar placa para escolher uma.';
+        return;
+      }
+      if(userDisconnected||connected||bleConnecting)return;
+      autoReconnectAttempted=true;bleConnecting=true;render();
+      reportBle('Reconexão automática','Micro:bit já autorizada encontrada. Conectando ao serviço UART sem habilitar movimentos...');
+      await connectWithDevice(micros[0]);
+    }catch(error){
+      const msg=bleErrorName(error)+': '+bleErrorDetail(error);
+      bleLastError=msg;
+      if(!connected){
+        const advice=bleAdviceFor(error,bleStage);
+        reportBle('Falha ao reconectar',advice,'error');ui.device.textContent=advice;
+      }
+    }finally{
+      bleConnecting=false;rememberedProbeRunning=false;render();
+    }
+  }
   const bleUI={report:$('bleReport'),phase:$('blePhase'),advice:$('bleAdvice'),
     details:$('bleDetails'),check:$('bleCheck'),reconnect:$('bleReconnect'),scanAll:$('bleScanAll')};
   const supportedBluetooth=()=>!!(navigator.bluetooth && typeof navigator.bluetooth.requestDevice==='function');
@@ -808,7 +889,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     if(!window.isSecureContext){
       reportBle('HTTPS necessário','Abra https://robotbit-control.vercel.app/ diretamente no navegador.', 'error');
     }else if(!supportedBluetooth()){
-      const fix=isIOS?'No iPhone, o Safari não oferece Web Bluetooth nativamente. Use um navegador BLE compatível ou uma extensão Web Bluetooth habilitada.':
+      const fix=isIOS?'No Safari, instale/ative beacio, autorize a extensão para este site e recarregue a página. No iPhone, use o Safari real, não navegadores internos.':
         'Abra o endereço em uma aba do Google Chrome no Android (fora do navegador interno do ChatGPT, Instagram ou WhatsApp).';
       reportBle('Navegador incompatível',fix,'error');
     }else if(availability===false){
@@ -824,7 +905,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     const name=bleErrorName(error),message=bleErrorDetail(error);
     if(stage==='Serviço UART'||stage==='Característica UART')return 'A placa foi encontrada, mas não apresentou o serviço UART esperado. Confirme no MakeCode que o firmware inicia bluetooth.startUartService() e utilize o programa receptor, não um firmware genérico.';
     if(name==='NotFoundError')return 'Seleção cancelada ou nenhuma placa encontrada. Ligue a micro:bit, mantenha-a próxima e tente novamente. Use Buscar outros dispositivos se necessário.';
-    if(name==='SecurityError')return 'Permissão do navegador bloqueada. Abra em uma aba externa do Chrome por HTTPS e permita dispositivos próximos/Bluetooth nas configurações.';
+    if(name==='SecurityError')return isIOS?'Permissão do Safari bloqueada. Abra Safari → Extensões → beacio e escolha Permitir em Todos os Sites.':'Permissão do navegador bloqueada. Abra em uma aba externa do Chrome por HTTPS e permita dispositivos próximos/Bluetooth nas configurações.';
     if(name==='NotAllowedError')return 'O acesso ao Bluetooth foi negado. Confira as permissões do site e do navegador e tente novamente.';
     if(name==='NetworkError')return 'Falha de conexão GATT: reinicie a micro:bit e o Bluetooth do celular, afaste outros aplicativos conectados e tente reconectar.';
     if(name==='InvalidStateError')return 'Estado Bluetooth inválido. Desconecte o dispositivo, desligue e religue o Bluetooth e selecione novamente.';
@@ -1215,6 +1296,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   function onDisconnected() {
     connected=false; armed=false; bleWrite=null; stopTicker(); resetAxes();
     ui.device.textContent='Bluetooth desconectado. Reconecte a micro:bit para continuar.';
+    updateBeacioUI();
     reportBle('Desconectado','A placa perdeu a conexão. Ligue novamente a micro:bit e use Reconectar placa ou Conectar micro:bit.','error');
     render();toast('Bluetooth desconectado.');
   }
@@ -1299,7 +1381,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     bleDevice.removeEventListener('gattserverdisconnected',onDisconnected);
     bleDevice.addEventListener('gattserverdisconnected',onDisconnected);
     bleWrite=writeChar;connected=true;armed=false;bleLastError=null;
-    resetAxes();render();
+    updateBeacioUI();resetAxes();render();
     const name=device.name||'micro:bit';
     ui.device.textContent='Conectado a '+name+'. Toque em Habilitar controle.';
     reportBle('Conectado','Serviço UART e característica de escrita encontrados. Agora habilite o controle.','success');
@@ -1310,15 +1392,16 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   }
   async function connect(choice='microbit'){
     if(bleConnecting||connected)return;
+    userDisconnected=false;
     if(!window.isSecureContext){
       ui.device.textContent='Bluetooth Web precisa de HTTPS. Abra o site pela URL segura.';
       reportBle('HTTPS necessário','Use https://robotbit-control.vercel.app/ no navegador completo.','error');
       return;
     }
     if(!supportedBluetooth()){
-      ui.device.textContent=isIOS?'Safari sem Bluetooth Web nativo. Veja as instruções de iPhone.':'Web Bluetooth indisponível neste navegador. Abra o site no Chrome, fora de aplicativos.';
+      ui.device.textContent=isIOS?'O Safari ainda não detectou beacio. Confira a permissão da extensão para este site e recarregue.':'Web Bluetooth indisponível neste navegador. Abra o site no Chrome, fora de aplicativos.';
       reportBle('API indisponível',isIOS?
-        'O Safari não suporta Web Bluetooth nativamente. Use Bluefy ou uma extensão Web Bluetooth compatível e ativa.':
+        'Instale e habilite beacio no Safari, escolha Permitir em Todos os Sites, e recarregue esta página. O botão Conectar ficará pronto automaticamente.':
         'Abra este endereço diretamente no Chrome para Android. Navegadores embutidos em aplicativos podem não expor navigator.bluetooth.','error');
       void diagnoseBle();
       if(isIOS)showIphoneHelp();
@@ -1394,7 +1477,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   }
   ui.connect.addEventListener('click',()=>{void connect('microbit');});
   ui.enable.addEventListener('click',enable);
-  ui.disconnect.addEventListener('click',async()=>{await stop();if(bleDevice?.gatt?.connected)bleDevice.gatt.disconnect();else onDisconnected();});
+  ui.disconnect.addEventListener('click',async()=>{userDisconnected=true;await stop();if(bleDevice?.gatt?.connected)bleDevice.gatt.disconnect();else onDisconnected();});
   ui.stop.addEventListener('click',stop);
   ui.speed.addEventListener('input',()=>{render();if(connected&&armed)write(ui.speed.value);});
   document.querySelectorAll('.speed-chip').forEach(chip=>chip.addEventListener('click',()=>{
@@ -1507,13 +1590,31 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     ui.device.textContent='Web Bluetooth não está disponível neste navegador. Abra o site no Chrome Android e toque em Ver diagnóstico.';
     bleUI.scanAll.hidden=true;
   }
-  if (isIOS && !navigator.bluetooth) ui.device.textContent='Safari sem Web Bluetooth: ative uma extensão compatível ou abra pelo Bluefy.';
-  if (isIOS && navigator.bluetooth) ui.device.textContent='Bluetooth disponível no iPhone. Toque em Conectar ao micro:bit.';
+  if (isIOS && !supportedBluetooth()) ui.device.textContent='Safari aguardando beacio. Ative a extensão e permita acesso ao site.';
+  if (isIOS && supportedBluetooth()) ui.device.textContent='Bluetooth Web disponível no Safari. Procurando micro:bits autorizadas...';
   render();
   applyControllerLayout();
   requestAnimationFrame(drawArm);
   window.robotbitPreviewSteps=previewState.steps.slice();
-  if (isIOS && !savedHelpChoice()) showIphoneHelp();
+  if(isIOS){
+    // beacio injeta navigator.bluetooth antes do app quando a extensão tem permissão.
+    // Também observamos o evento da extensão e o retorno ao Safari, sem forçar novo pareamento.
+    const detect=()=>{updateBeacioUI();};
+    window.addEventListener('beacio:extension:ready',detect);
+    window.addEventListener('beacio:ready',detect);
+    window.addEventListener('pageshow',detect);
+    window.addEventListener('focus',detect);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)detect();});
+    updateBeacioUI();
+    let checks=0;
+    const watcher=setInterval(()=>{
+      updateBeacioUI();
+      if(++checks>=24 || supportedBluetooth())clearInterval(watcher);
+    },500);
+    if(!supportedBluetooth()&&!savedHelpChoice()){
+      setTimeout(()=>{if(!supportedBluetooth()&&!connected&&!bleConnecting)showIphoneHelp(true);},1800);
+    }
+  }
 })();
 </script>
 
