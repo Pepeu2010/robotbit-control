@@ -44,9 +44,14 @@
     const m=motors[i],card=document.createElement('section');
     card.className='quad-card';card.style.setProperty('--qc',m.color);
     card.dataset.active='false';card.style.setProperty('--q-progress','0%');
+    const symbolPaths=[
+      '<path d="M12 3v3M4 11c2-4 5-5 8-5s6 1 8 5M4 17h16M7 17V13h10v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+      '<path d="M5 20h14M8 20v-8l5-5 4 3-5 6v4M15 7l2-2 3 3-3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+      '<path d="M4 18h16M8 18l4-12 4 12M8 8l4-4 4 4M12 17v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+    ];
     const icon=i===3?
       '<svg class="quad-claw-model" viewBox="0 0 52 34" fill="none" aria-hidden="true"><path d="M26 27V20M20 28H32M21 20H31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g class="quad-finger-left"><path d="M22 18h-6c-2 0-3-2-3-4V7m0 0 5-3" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g><g class="quad-finger-right"><path d="M30 18h6c2 0 3-2 3-4V7m0 0-5-3" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g><circle cx="26" cy="20" r="3" fill="currentColor" opacity=".55"/></svg>':
-      '<span class="quad-index">CH / 0'+(i+1)+'</span>';
+      '<svg class="quad-motor-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">'+symbolPaths[i]+'</svg>';
     card.innerHTML=[
       '<div class="quad-card-head">',
         '<div class="quad-card-title"><span class="quad-index">CH / 0'+(i+1)+'</span><strong>'+m.name+'</strong><small>CONTROLE '+m.pin+'</small></div>',
@@ -155,7 +160,7 @@
     '<p class="quad-dialog-warning"><b>Segurança:</b> PARAR bloqueia comandos por software; não corta energia. A animação da garra é estimada pelos comandos, não por sensores.</p>',
     '<div class="quad-dialog-actions">',
       '<a class="quad-dialog-link" href="./bluetooth-test.html" target="_blank" rel="noopener noreferrer">Testar Bluetooth</a>',
-      '<a class="quad-dialog-link" href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/CONTROLE-SUAVE-V7.md" target="_blank" rel="noopener noreferrer">Calibrar motores</a>',
+      '<a class="quad-dialog-link" href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/CONTROLE-SUAVE-V8.md" target="_blank" rel="noopener noreferrer">Calibrar motores</a>',
     '</div></section>'
   ].join('');
   app.appendChild(overlay);
