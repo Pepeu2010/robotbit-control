@@ -704,8 +704,8 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     <h2 id="iphoneHelpTitle">Vamos conectar sua garra?</h2>
     <p id="iphoneHelpDesc" class="help-desc">O Safari do iPhone não oferece Web Bluetooth nativamente. Para conectar à micro:bit sem sair do Safari, ative uma extensão que adiciona essa função.</p>
     <ol class="help-steps" id="iphoneHelpSteps">
-      <li>Instale o <strong>beacio</strong> pela App Store. O aplicativo exige uma versão compatível do iOS (26.2 ou posterior).</li>
-      <li>No iPhone, acesse <strong>Ajustes → Apps → Safari → Extensões</strong> e ative <strong>beacio</strong>.</li>
+      <li>Instale o <strong>beacio</strong> pela App Store. O aplicativo precisa de uma versão compatível do iOS.</li>
+      <li>No Safari, abra o menu da página, entre em <strong>Gerenciar Extensões</strong> e ative <strong>beacio</strong>.</li>
       <li>Autorize a extensão neste site. Volte ao Safari e recarregue a página.</li>
       <li>Toque em <strong>Conectar ao micro:bit</strong>, selecione a placa e depois em <strong>Habilitar controle</strong>.</li>
     </ol>
@@ -1267,7 +1267,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     ui.status.classList.toggle('live',connected);
     document.body.classList.toggle('is-connected',connected);
     document.body.classList.toggle('is-armed',armed);
-    ui.statusText.textContent=connected?(armed?'Controle ativo':'Conectado'):'Desconectado';
+    ui.statusText.textContent=connected?(armed?'Controle ativo':'Conectado'):(isIOSSafari?(supportedBluetooth()?'BLE pronto':'Ativar beacio'):'Desconectado');
     ui.connect.disabled=connected||bleConnecting;ui.enable.disabled=!connected||armed;ui.disconnect.disabled=!connected||bleConnecting;
     ui.stop.classList.toggle('active',!armed);
     ui.stop.querySelector('span').textContent=armed?'PARAR E BLOQUEAR':'CONTROLE BLOQUEADO';
@@ -1611,7 +1611,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
       updateBeacioUI();
       if(++checks>=24 || supportedBluetooth())clearInterval(watcher);
     },500);
-    if(!supportedBluetooth()&&!savedHelpChoice()){
+    if(isIOSSafari&&!supportedBluetooth()&&!savedHelpChoice()){
       setTimeout(()=>{if(!supportedBluetooth()&&!connected&&!bleConnecting)showIphoneHelp(true);},1800);
     }
   }
