@@ -587,7 +587,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
   <header class="topbar">
     <div class="brandlock">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v7M11 11h10l2 6-7 4-7-4 2-6Z"/><path d="M9 17 5 23l3 5 5-5M23 17l4 6-3 5-5-5"/><circle cx="16" cy="15" r="1.2" fill="currentColor"/></svg></div>
-      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.5</div></div>
+      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.6</div></div>
     </div>
     <div class="landscape-dock" id="landscapeDock" aria-label="Conexão no modo horizontal"></div>
     <div class="top-actions">
@@ -752,7 +752,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     </div>
   </section>
   <button type="button" class="estop active" id="estop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="m12 3 9 16a2 2 0 0 1-1.7 3H4.7A2 2 0 0 1 3 19L12 3Z"/><path d="M12 9v5m0 4h.01"/></svg><span>CONTROLE BLOQUEADO</span></button>
-  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.5</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
+  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.6</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
 </main>
 
 <div class="help-overlay" id="iphoneHelpOverlay" hidden>
@@ -856,7 +856,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     return firmwarePreference==='v6'||(firmwarePreference==='auto'&&firmwareDetected);
   }
   function updateFirmwareStatus(){
-    const status=firmwareDetected?'Receptor v6 identificado pelo UART.':
+    const status=firmwareDetected?'Receptor compatível (v6/v7) identificado pelo UART.':
       firmwarePreference==='v6'?'Modo v6 selecionado manualmente. Confirme o firmware instalado.':
       firmwarePreference==='legacy'?'Modo receptor antigo. Curso físico limitado aos extremos programados.':
       'Aguardando identificação. Sem confirmação, usa comandos antigos seguros.';
@@ -884,10 +884,10 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     try{message=new TextDecoder().decode(data);}catch(e){return;}
     for(const chunk of message.split(/[\r\n]+/)){
       const line=chunk.trim();
-      if(line==='RB6'){
+      if(line==='RB6'||line==='RB7'){
         firmwareDetected=true;
         updateFirmwareStatus();
-        emitV5('firmware',{version:'v6',at:Date.now()});
+        emitV5('firmware',{version:line==='RB7'?'v7':'v6',at:Date.now()});
       }else if(line==='GRIP_OK'&&gripAuto.waitingAck){
         finishGripAuto('Comando concluído pelo receptor v6. Curso físico depende da calibração.');
         emitV5('grip',{phase:'ack',mode:'v6',at:Date.now()});
@@ -1053,6 +1053,31 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
 
   const clamp = (n,min,max)=>Math.min(max,Math.max(min,n));
   const v5State={lastInput:Date.now(),budgets:[0,0,0,0],tick:0};
+  // 4-channel anti-jitter controller. Each servo has an independent cadence,
+  // direction debounce, input hysteresis and low-pass smoothing.
+  const motorControl={
+    filtered:[0,0,0,0],engaged:[false,false,false,false],
+    direction:[0,0,0,0],candidate:[0,0,0,0],
+    candidateSince:[0,0,0,0],lastAt:[0,0,0,0],
+    lastAnyAt:0,latencyMs:90,failures:0,packets:0
+  };
+  const axisIds=['P12 · Base','P13 · Braço','P14 · Pulso','P8 · Garra'];
+  function resetMotorMotion(){
+    motorControl.filtered.fill(0);motorControl.engaged.fill(false);
+    motorControl.direction.fill(0);motorControl.candidate.fill(0);
+    motorControl.candidateSince.fill(0);motorControl.lastAt.fill(0);
+    motorControl.lastAnyAt=0;
+  }
+  function motorTuning(){
+    const raw=v5Settings().motorSensitivity;
+    const values=Array.isArray(raw)&&raw.length===4?raw:[1,.85,.75,.65];
+    return values.map(x=>clamp(Number(x)||1,.45,1.3));
+  }
+  function motorActivity(){
+    return {channels:axisIds,engaged:motorControl.engaged.slice(),
+      filtered:motorControl.filtered.slice(),latencyMs:Math.round(motorControl.latencyMs),
+      packets:motorControl.packets,failures:motorControl.failures};
+  }
   function emitV5(name,detail){window.dispatchEvent(new CustomEvent('robotbit:'+name,{detail}));}
   const v5Settings=()=>window.RobotbitV5Options||{};
   function setPreviewSteps(steps){
@@ -1085,7 +1110,8 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
       return next;
     },
     activity(){v5State.lastInput=Date.now();},
-    limit(name,details){emitV5(name,details||{});}
+    limit(name,details){emitV5(name,details||{});},
+    motorDiagnostics(){return motorActivity();}
   };
   ['pointerdown','pointermove','keydown'].forEach(type=>{
     document.addEventListener(type,ev=>{
@@ -1427,6 +1453,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
   }
   function resetAxes() {
     gripOverride=0;
+    resetMotorMotion();
     for (const key of ['left','right']) {
       pads[key].x=0;pads[key].y=0;pads[key].id=null;
       const pad=$(key+'Pad');pad.classList.remove('held');
@@ -1436,6 +1463,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
   }
   function onDisconnected() {
     connected=false; armed=false; bleWrite=null; bleNotify=null;
+    resetMotorMotion();
     firmwareDetected=false;updateFirmwareStatus();
     gripAuto.token++;clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
     gripAuto.running=false;gripAuto.waitingAck=false;
@@ -1463,15 +1491,36 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     writeChain=op.catch(()=>{});
     try {
       const ok=await op;
-      if(ok)emitV5('ble',{code,ok:true,ms:Math.round(performance.now()-started),at:Date.now()});
+      if(ok){
+        const elapsed=performance.now()-started;
+        if(commandChannels[code]){
+          motorControl.latencyMs=motorControl.latencyMs*.8+Math.min(elapsed,1500)*.2;
+          motorControl.failures=0;motorControl.packets++;
+        }
+        emitV5('ble',{code,ok:true,ms:Math.round(elapsed),at:Date.now()});
+      }
       return ok;
     }catch(e) {
       emitV5('ble',{code,ok:false,ms:Math.round(performance.now()-started),error:String(e?.message||e),at:Date.now()});
-      console.error('Falha BLE:',e); toast('Falha ao enviar comando Bluetooth.'); return false;
+      console.error('Falha BLE:',e);
+      if(commandChannels[code]&&++motorControl.failures>=3&&armed){
+        armed=false;stopTicker();resetAxes();render();
+        // Software stop: does NOT cut electrical power to servos.
+        void write('!');
+        toast('3 falhas BLE consecutivas. Controle bloqueado para segurança.');
+      }else toast('Falha ao enviar comando Bluetooth.');
+      return false;
     }
   }
-  function stopTicker(){ if(tickTimer!==null){clearInterval(tickTimer);tickTimer=null;} }
-  function startTicker(){stopTicker();v5State.axisLastAt=[0,0,0,0];v5State.globalLastAt=0;tickTimer=setInterval(sendTick,36);}
+  function stopTicker(){
+    if(tickTimer!==null){clearInterval(tickTimer);tickTimer=null;}
+    resetMotorMotion();
+  }
+  function startTicker(){
+    stopTicker();
+    motorControl.failures=0;
+    tickTimer=setInterval(sendTick,40);
+  }
   function sendTick(){
     if(!connected||!armed||gripAuto.running||sendingMove||document.hidden)return;
     const settings=v5Settings();
@@ -1483,35 +1532,77 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     if(settings.cautious&&ui.speed.value!=='1'){
       ui.speed.value='1';render();void write('1');return;
     }
-    const axes=effectiveAxes();
+    const values=effectiveAxes();
     const codes=[['L','R'],['B','F'],['D','U'],['O','C']];
-    const deadzone=clamp(preferences.deadzone/100,.15,.45);
-    const curve=clamp(Number(settings.curve)||1,.55,2.6);
-    const sensitivity=clamp(Number(settings.sensitivity)||1,.4,1.8);
     const now=performance.now();
-    if(!v5State.axisLastAt)v5State.axisLastAt=[0,0,0,0];
-    if(now-(v5State.globalLastAt||0)<86)return;
-    let chosen='',axis=-1;
-    for(let n=0;n<4;n++){
-      const i=(nextAxis+n)%4;
-      const magnitude=Math.abs(axes[i]);
-      if(magnitude<=deadzone){
-        v5State.axisLastAt[i]=0;
+    const zone=clamp(preferences.deadzone/100,.15,.45);
+    const curve=clamp(Number(settings.curve)||1,.55,2.6);
+    const globalSensitivity=clamp(Number(settings.sensitivity)||1,.4,1.8);
+    const perAxis=motorTuning();
+    const minGap=Math.max(isIOS?145:110,Math.min(motorControl.latencyMs*1.2+20,240));
+    // Even while BLE is busy, decay inputs so a released stick cannot queue movement.
+    for(let i=0;i<4;i++){
+      const value=clamp(Number(values[i])||0,-1,1);
+      const magnitude=Math.abs(value);
+      const releaseThreshold=zone+.015;
+      const engageThreshold=zone+.075;
+      if(!magnitude||magnitude<(motorControl.engaged[i]?releaseThreshold:engageThreshold)){
+        motorControl.engaged[i]=false;
+        motorControl.filtered[i]=0;
+        motorControl.direction[i]=0;
+        motorControl.candidate[i]=0;
+        motorControl.candidateSince[i]=0;
         continue;
       }
-      const normalized=clamp((magnitude-deadzone)/(1-deadzone),0,1);
-      const intensity=clamp(Math.pow(normalized,curve)*sensitivity,0,1);
-      const interval=260-intensity*172; // perto do centro: preciso; no limite: mais fluido
-      const last=v5State.axisLastAt[i]||0;
-      if(last!==0&&now-last<interval)continue;
-      chosen=codes[i][axes[i]>0?1:0];
-      axis=i;nextAxis=(i+1)%4;break;
+      const sign=Math.sign(value);
+      if(!motorControl.engaged[i]){
+        motorControl.engaged[i]=true;
+        motorControl.filtered[i]=0;
+        motorControl.direction[i]=sign;
+        motorControl.lastAt[i]=0;
+      }else if(sign!==motorControl.direction[i]){
+        if(motorControl.candidate[i]!==sign){
+          motorControl.candidate[i]=sign;
+          motorControl.candidateSince[i]=now;
+        }
+        // Ignore fast direction flipping caused by touch and analog noise.
+        if(now-motorControl.candidateSince[i]<160){
+          motorControl.filtered[i]=0;
+          continue;
+        }
+        motorControl.direction[i]=sign;
+        motorControl.filtered[i]=0;
+        motorControl.lastAt[i]=now;
+      }else{
+        motorControl.candidate[i]=0;
+        motorControl.candidateSince[i]=0;
+      }
+      const adjusted=Math.pow(clamp((magnitude-zone)/(1-zone),0,1),curve);
+      const desired=clamp(adjusted*globalSensitivity*perAxis[i],0,1);
+      motorControl.filtered[i]=motorControl.filtered[i]*.45+desired*.55;
     }
-    if(!chosen)return;
-    v5State.axisLastAt[axis]=now;
-    v5State.globalLastAt=now;
+    if(now-motorControl.lastAnyAt<minGap)return;
+    let picked=-1,command='';
+    for(let n=0;n<4;n++){
+      const i=(nextAxis+n)%4;
+      if(!motorControl.engaged[i]||!motorControl.direction[i])continue;
+      const strength=motorControl.filtered[i];
+      if(strength<.08)continue;
+      // Larger stick deflection raises speed, small deflection keeps precision.
+      // Dedicated caps for loaded joints (P13/P14/P8) limit jitter/servo stress.
+      const basePeriod=[330,370,390,430][i];
+      const fastPeriod=[130,160,175,200][i];
+      const interval=basePeriod-(basePeriod-fastPeriod)*strength;
+      if(motorControl.lastAt[i]&&now-motorControl.lastAt[i]<interval)continue;
+      command=codes[i][motorControl.direction[i]>0?1:0];
+      picked=i;break;
+    }
+    if(picked<0)return;
+    motorControl.lastAt[picked]=now;
+    motorControl.lastAnyAt=now;
+    nextAxis=(picked+1)%4;
     sendingMove=true;
-    write(chosen).finally(()=>{sendingMove=false;});
+    write(command).finally(()=>{sendingMove=false;});
   }
   async function connectWithDevice(device){
     bleStage='Ligando ao GATT';
@@ -1620,7 +1711,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     resetAxes();
     // Firmware só aceita comandos de movimento depois de receber '#'.
     if(await write('#')) {
-      v5State.lastInput=Date.now();v5State.budgets.fill(0);
+      v5State.lastInput=Date.now();v5State.budgets.fill(0);resetMotorMotion();
       setGripStatus('Garra pronta. Use os botões ou os joysticks.');
       armed=true;render();await write(ui.speed.value);startTicker();toast('Controle habilitado. Movimente com cuidado.');
     }
