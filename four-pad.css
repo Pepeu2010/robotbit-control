@@ -1,0 +1,117 @@
+/* Robotbit Control 6.0 — full-screen four-analog gamepad */
+body.quad-interface {overflow:hidden!important;overscroll-behavior:none;background:#07101c!important}
+body.quad-interface main.page,body.quad-interface #studioControlMount{display:none!important}
+body.quad-interface #quadController{
+ --q-text:#f3f7ff;--q-muted:#8b9bb2;--q-border:#26374d;--q-mint:#7ff5cd;
+ position:fixed;inset:0;z-index:30;display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ padding:calc(8px + env(safe-area-inset-top)) calc(9px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(9px + env(safe-area-inset-left));
+ gap:9px;overflow:hidden;background:radial-gradient(ellipse 80% 90% at 50% 0%,#16253a 0%,#0b1727 45%,#07101b 100%);
+ color:var(--q-text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+#quadController *{box-sizing:border-box}
+#quadController button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#quadController button:disabled{cursor:not-allowed;opacity:.4}
+#quadController button:focus-visible,#quadController .quad-stick:focus-visible{outline:2px solid var(--q-mint);outline-offset:2px}
+#quadController .quad-header{display:flex;align-items:center;gap:10px;min-height:43px;padding:5px 9px;border:1px solid #293b50;border-radius:15px;background:#101d2dcc;box-shadow:0 6px 22px #02040a22;min-width:0}
+#quadController .quad-brand{display:flex;align-items:center;gap:8px;min-width:145px;flex:none}
+#quadController .quad-logo{height:32px;width:32px;flex:none;display:grid;place-items:center;border-radius:10px;background:linear-gradient(145deg,#2d556d,#174138);border:1px solid #528f84;color:#a7ffe5;font-weight:1000;letter-spacing:-1px;font-size:16px;box-shadow:inset 0 1px #ffffff23}
+#quadController .quad-brand strong{display:block;font-size:13px;font-weight:900;letter-spacing:-.4px;line-height:1.1}
+#quadController .quad-brand small{display:block;color:#869bb4;font-size:8px;font-weight:800;letter-spacing:1.3px;margin-top:3px}
+#quadController .quad-status{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #2d445e;background:#10243a;border-radius:9px;white-space:nowrap;font-weight:800;font-size:10px;min-width:0;max-width:170px;overflow:hidden}
+#quadController .quad-status i{height:7px;width:7px;border-radius:50%;flex:none;background:#8492aa;box-shadow:0 0 0 3px #8492aa12}
+#quadController .quad-status[data-state="connected"] i{background:#66bdfa;box-shadow:0 0 0 3px #66bdfa20}
+#quadController .quad-status[data-state="armed"] i{background:#78edc6;box-shadow:0 0 0 3px #78edc626}
+#quadController .quad-status span{overflow:hidden;text-overflow:ellipsis}
+#quadController .quad-header-actions{display:flex;gap:6px;align-items:center;justify-content:end;flex:1;min-width:0}
+#quadController .quad-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;border-radius:10px;border:1px solid #38516e;background:#16283f;padding:8px 12px;color:#d9eaff;font-size:10px;font-weight:900;white-space:nowrap;transition:filter .13s,border-color .13s}
+#quadController .quad-btn:hover:not(:disabled){border-color:#91afd6;filter:brightness(1.12)}
+#quadController .quad-btn.primary{background:linear-gradient(135deg,#9feccd,#6ac5b9);border-color:#a4ebd5;color:#0e2932}
+#quadController .quad-btn.stop{background:linear-gradient(145deg,#833d52,#5b2e46);border-color:#af586b;color:#ffe7ef;min-height:36px;padding:8px 15px;box-shadow:0 2px 13px #7d263428}
+#quadController .quad-btn.stop.armed{background:linear-gradient(145deg,#be465f,#8b2d47);border-color:#ff9aac;box-shadow:0 0 0 2px #f64a6925,0 3px 16px #a42e4f45}
+#quadController .quad-btn.icon{min-width:33px;width:33px;padding:0;font-size:16px}
+#quadController .quad-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:9px;min-height:0;max-height:100%;isolation:isolate}
+#quadController .quad-card{min-width:0;min-height:0;border:1px solid var(--q-border);border-radius:19px;background:linear-gradient(164deg,#1a293b 0%,#111f32 42%,#0c192a 100%);box-shadow:inset 0 1px #ffffff0b,0 8px 20px #0002;display:flex;flex-direction:column;align-items:stretch;padding:10px;position:relative;overflow:hidden}
+#quadController .quad-card::before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:linear-gradient(90deg,transparent,var(--qc,#8df5ce)55,transparent);opacity:.6}
+#quadController .quad-card[data-active="true"]{border-color:color-mix(in srgb,var(--qc) 56%,#3d5b77);box-shadow:inset 0 0 0 1px #ffffff10,0 0 28px color-mix(in srgb,var(--qc) 17%,transparent)}
+#quadController .quad-card-head{display:flex;align-items:center;justify-content:space-between;gap:7px;position:relative;z-index:1}
+#quadController .quad-card-title{min-width:0}
+#quadController .quad-card-title strong{font-size:13px;letter-spacing:-.3px;font-weight:900;display:block}
+#quadController .quad-card-title small{display:block;font-weight:800;font-size:9px;letter-spacing:1.05px;color:#95a8c0;margin-top:2px}
+#quadController .quad-chip{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:21px;border-radius:6px;background:#122b40;border:1px solid #385d70;padding:3px 6px;color:var(--qc);font-size:9px;font-weight:950;letter-spacing:.6px}
+#quadController .quad-stick-area{min-height:0;flex:1;display:flex;align-items:center;justify-content:center;position:relative;touch-action:none}
+#quadController .quad-stick{width:min(100%,194px,calc(100dvh - 183px));max-height:100%;aspect-ratio:1;position:relative;touch-action:none;border-radius:50%;outline:none;cursor:grab;flex:none;isolation:isolate}
+#quadController .quad-stick:active{cursor:grabbing}
+#quadController .quad-stick::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #334961;background:radial-gradient(circle at 40% 37%,#223951 0%,#13283f 43%,#0b192b 73%,#081525 100%);box-shadow:inset 0 3px 18px #0008,inset 0 0 0 7px #ffffff04,0 6px 18px #0005}
+#quadController .quad-stick::after{content:"";position:absolute;inset:10%;border:1px dashed #59738e50;border-radius:50%;pointer-events:none}
+#quadController .quad-stick-guide{position:absolute;background:#6382a446;border-radius:2px;pointer-events:none;z-index:1}
+#quadController .quad-stick[data-dir="x"] .quad-stick-guide{height:2px;width:76%;left:12%;top:calc(50% - 1px)}
+#quadController .quad-stick[data-dir="y"] .quad-stick-guide{width:2px;height:76%;left:calc(50% - 1px);top:12%}
+#quadController .quad-stick-notch{position:absolute;inset:0;pointer-events:none;z-index:2}
+#quadController .quad-stick-notch::before,#quadController .quad-stick-notch::after{content:"";width:5px;height:5px;background:var(--qc);opacity:.85;position:absolute;border-radius:50%}
+#quadController .quad-stick[data-dir="x"] .quad-stick-notch::before{left:9%;top:calc(50% - 2px)}
+#quadController .quad-stick[data-dir="x"] .quad-stick-notch::after{right:9%;top:calc(50% - 2px)}
+#quadController .quad-stick[data-dir="y"] .quad-stick-notch::before{top:9%;left:calc(50% - 2px)}
+#quadController .quad-stick[data-dir="y"] .quad-stick-notch::after{bottom:9%;left:calc(50% - 2px)}
+#quadController .quad-thumb{position:absolute;z-index:4;width:39%;aspect-ratio:1;top:50%;left:50%;transform:translate3d(-50%,-50%,0);border:2px solid #7791aa;background:radial-gradient(circle at 34% 23%,#3b516b 0%,#20364e 40%,#13263c 90%);border-radius:50%;box-shadow:0 7px 12px #0009,inset 0 2px 2px #ffffff17,0 0 0 4px #0003;pointer-events:none;will-change:transform}
+#quadController .quad-thumb::before{content:"";position:absolute;inset:22%;border:1px solid #54718a;border-radius:50%;box-shadow:inset 0 0 0 3px #13293d}
+#quadController .quad-thumb::after{content:"";position:absolute;width:8px;height:8px;top:calc(50% - 4px);left:calc(50% - 4px);border-radius:50%;background:var(--qc);box-shadow:0 0 13px color-mix(in srgb,var(--qc) 75%,transparent)}
+#quadController .quad-card[data-active="true"] .quad-thumb{border-color:var(--qc)}
+#quadController .quad-card-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:26px;position:relative;z-index:1;font-size:10px;font-weight:850;color:#96a9c1}
+#quadController .quad-card-foot b{min-width:45px;text-align:center;color:var(--qc);font-size:11px;font-variant-numeric:tabular-nums}
+#quadController .quad-card-foot span{min-width:0}
+#quadController .quad-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #263950;border-radius:13px;padding:8px 11px;min-height:45px;background:#101d2dcc;overflow:hidden}
+#quadController .quad-speed{display:flex;align-items:center;gap:5px}
+#quadController .quad-footer-label{white-space:nowrap;color:#90a9c2;font-weight:850;font-size:9px;letter-spacing:1px;margin-right:6px}
+#quadController .quad-speed-button{appearance:none;min-height:27px;border-radius:7px;border:1px solid #344c67;background:#15283e;color:#9ab4d1;font-weight:950;font-size:11px;padding:5px 11px}
+#quadController .quad-speed-button[aria-pressed="true"]{background:#22473f;border-color:#5cc4a9;color:#b2f7e0}
+#quadController .quad-hint{color:#8ca3be;font-size:10px;font-weight:700;min-width:0;text-align:right}
+#quadController .quad-hint strong{color:#b5d9d5}
+#quadController .quad-spinner{display:none;position:absolute;right:9px;bottom:9px;font-size:10px;color:#9fe9d4}
+body.quad-interface .help-overlay{z-index:1500!important}
+@media(max-width:700px) and (orientation:portrait){
+  #quadController .quad-board{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+  #quadController .quad-stick{width:min(100%,205px,calc((100dvh - 235px)/2));max-height:80%}
+  #quadController .quad-card{padding:11px;border-radius:16px}
+  #quadController .quad-header{gap:6px;flex-wrap:wrap}
+  #quadController .quad-brand{min-width:125px;flex:1}
+  #quadController .quad-header-actions{flex:1;justify-content:flex-end}
+  #quadController .quad-status{max-width:none;min-width:100px;flex:none}
+  #quadController .quad-btn{min-height:31px;padding:6px 9px}
+  #quadController .quad-footer{min-height:40px}
+  #quadController .quad-hint{font-size:9px}
+}
+@media(max-height:450px) and (orientation:landscape){
+  #quadController{gap:6px;padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+  #quadController .quad-header{min-height:37px;padding:3px 7px;border-radius:11px}
+  #quadController .quad-brand strong{font-size:12px}
+  #quadController .quad-brand small{font-size:7px}
+  #quadController .quad-logo{width:26px;height:26px;border-radius:8px;font-size:13px}
+  #quadController .quad-btn{min-height:30px;padding:5px 9px;font-size:9px}
+  #quadController .quad-btn.stop{min-height:31px;padding:5px 10px}
+  #quadController .quad-status{padding:6px 7px;font-size:9px}
+  #quadController .quad-card{padding:7px 9px;border-radius:13px}
+  #quadController .quad-card-title strong{font-size:11px}
+  #quadController .quad-card-title small{font-size:8px}
+  #quadController .quad-card-foot{font-size:9px;min-height:21px}
+  #quadController .quad-stick{width:min(100%,176px,calc(100dvh - 145px));max-height:95%}
+  #quadController .quad-footer{min-height:37px;padding:5px 9px;border-radius:10px}
+  #quadController .quad-speed-button{min-height:25px;padding:4px 9px}
+  #quadController .quad-hint{font-size:9px}
+}
+@media(max-width:790px) and (orientation:landscape){
+  #quadController .quad-brand{min-width:126px}
+  #quadController .quad-header{gap:5px}
+  #quadController .quad-header-actions{gap:4px}
+  #quadController .quad-btn{padding:5px 7px}
+  #quadController .quad-status{max-width:112px}
+  #quadController .quad-card{padding:7px}
+}
+@media(max-height:300px) and (orientation:landscape){
+  #quadController .quad-stick{width:min(100%,calc(100dvh - 120px));max-height:100%}
+  #quadController .quad-card-title small{display:none}
+  #quadController .quad-card-foot{min-height:16px;font-size:8px}
+  #quadController .quad-footer{min-height:30px}
+  #quadController .quad-hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){#quadController .quad-btn,#quadController .quad-thumb{transition:none!important}}
