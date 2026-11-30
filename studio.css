@@ -130,3 +130,12 @@ body.studio-theme-violet .studio-button.primary{background:linear-gradient(110de
 body.studio-left-handed.game-mode.landscape-auto .pads{direction:ltr}
 body.studio-subpage .studio-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:610px){body.studio-subpage .studio-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v5.6: individual four-servo response controls */
+.studio-motor-tuning{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:11px}
+.studio-motor-card{border:1px solid #385879;border-radius:12px;background:linear-gradient(135deg,#12263d,#112036);padding:13px;min-width:0}
+.studio-motor-card .studio-label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 9px}
+.studio-motor-card output{color:#a7f5d9;font-variant-numeric:tabular-nums;font-weight:850}
+.studio-motor-card input[type=range]{width:100%;accent-color:#87ddc5;touch-action:pan-y}
+.studio-motor-card:focus-within{border-color:#87d4c6;box-shadow:0 0 0 2px #59bca829}
+@media(max-width:440px){.studio-motor-tuning{grid-template-columns:1fr}}
