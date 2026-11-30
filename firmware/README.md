@@ -1,3 +1,32 @@
+# IMPORTANTE: micro:bit não aparece na busca Bluetooth
+
+A **micro:bit é o periférico BLE**: ela **anuncia** seu sinal; o navegador Safari com beacio ou Chrome é quem procura. O firmware precisa ser gravado **na micro:bit**, não no celular.
+
+## Passo 1 — garantir que ela anuncia Bluetooth
+
+1. Abra **https://makecode.microbit.org/** e crie um projeto para o modelo de sua placa.
+2. Em **Extensões**, instale **Bluetooth**. Se solicitar remover `radio`, aceite.
+3. Abra **Configurações do projeto → Bluetooth → No Pairing Required** e **salve**. Esse modo deixa a placa descoberta/conectável sem PIN, mas qualquer dispositivo próximo poderá tentar conectar: use somente em ambiente controlado.
+4. Importe `firmware/teste-bluetooth-makecode.py` na guia **Python do MakeCode**, ou `firmware/teste-bluetooth-makecode.ts` no **JavaScript do MakeCode**. Este teste não mexe nos servos.
+5. Grave o programa na micro:bit. **Não basta editar o código no site ou salvar o projeto: tem que transferir o novo .hex para a placa.**
+6. Ligue a micro:bit com alimentação estável. Um **quadradinho** na matriz LED indica que o teste foi inicializado; um **✓** significa que algum dispositivo se conectou; um **X** indica desconexão. Se a tela ficar apagada ou apresentar um código de erro, resolva isso antes do Bluetooth.
+7. No Safari com beacio ativado (ou Chrome Android), abra **https://robotbit-control.vercel.app/bluetooth-test.html**. Toque em **Buscar dispositivos BLE** e procure **BBC micro:bit**. Não é necessário entrar nas configurações do Bluetooth do iPhone e tentar fazer pareamento do sistema.
+8. Se a placa aparecer e o teste indicar **serviço UART encontrado**, a rádio BLE está funcionando. Volte ao MakeCode, **mantenha Bluetooth e No Pairing Required** e grave o receptor completo `receptor-makecode-v6.py`. Só depois volte ao controle da garra.
+
+## Se o teste falhar
+
+- **Nada aparece na lista**: verifique se a extensão Bluetooth e a configuração No Pairing Required foram salvas antes de baixar/gravar o programa; reinicie a micro:bit; aproxime o celular; deixe outros aplicativos desconectados; confira a permissão do beacio para o site no Safari.
+- **Aparece na lista mas o GATT falha**: reinicie Bluetooth do telefone e micro:bit e remova conexões BLE concorrentes.
+- **GATT conecta mas o serviço UART está ausente**: o programa gravado na micro:bit não está expondo o serviço esperado, ou as permissões não permitem o acesso. Regrave o teste MakeCode acima.
+- **Conecta ao serviço UART mas motores não movem**: gravação do teste BLE não contém controle de servos, por segurança. Regrave o receptor completo após confirmar que a busca funciona.
+- **Safari diz Web Bluetooth indisponível**: habilite o beacio no Safari, conceda permissão ao domínio e recarregue a página; teste fora de navegadores internos ou abas privadas.
+
+### Limite da garantia
+
+A busca do site agora usa **todos os dispositivos BLE próximos** como seleção principal, e opcionalmente permite filtrar pelo nome micro:bit. Isso resolve filtros muito restritivos no navegador, mas **não pode iniciar anúncios se a placa estiver executando um firmware sem Bluetooth**, nem substituir a instalação física do programa. A conexão real só pode ser validada com a placa.
+
+---
+
 # Firmware opcional v6 — Garra com abertura/fechamento calibráveis
 
 Este receptor mantém os pinos **P8 (garra), P12 (base), P13 (braço), P14 (pulso)** e o serviço **Bluetooth UART** usado pelo site. É código do **Microsoft MakeCode Python**, não MicroPython puro.
