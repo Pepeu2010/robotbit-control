@@ -539,6 +539,33 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
 .beacio-detect.ready strong{color:#a1ffe0}
 .beacio-detect #beacioRefresh{flex:none;max-width:135px}
 @media(max-width:400px){.beacio-detect{flex-wrap:wrap}.beacio-detect #beacioRefresh{margin-left:19px}}
+
+/* v5.3 — proportional grip controls, endpoint actions, firmware calibration */
+.grip-full-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;margin-top:8px}
+.grip-full-btn{min-width:0;min-height:35px;padding:7px 8px;border-radius:9px;border:1px solid #5b9c93;background:linear-gradient(140deg,#194b47,#133b44);color:#c5f9e9;font-size:10px;font-weight:900;letter-spacing:.15px;white-space:normal;line-height:1.25}
+.grip-full-btn:disabled{opacity:.35;cursor:not-allowed}
+.grip-full-btn:not(:disabled):active{transform:scale(.985);border-color:#a5f7e4}
+.grip-full-btn.running{border-color:#9feee0;background:#227d6a;box-shadow:0 0 0 2px #8bf1cb19}
+.grip-auto-status{margin-top:6px;color:#8aaac6;font-size:9px;font-weight:600;line-height:1.45}
+.grip-firmware-config{border:1px solid #406080;border-radius:13px;background:#12243d;padding:13px;margin-top:15px}
+.grip-firmware-config strong{font-size:13px;color:#daeaff}
+.grip-firmware-config p{color:#9ab2d1;font-size:11px;line-height:1.6;margin:7px 0 11px}
+.grip-firmware-config label{display:block;font-size:10px;font-weight:850;color:#b8cce6;margin-bottom:6px}
+.grip-firmware-config select{width:100%;background:#09192d;border:1px solid #486b95;padding:10px;border-radius:9px;color:#e1efff;font-size:11px}
+.grip-firmware-config a{display:inline-block;margin-top:10px;color:#98e1d5;font-size:11px;font-weight:750}
+.grip-firmware-status{font-size:10px;color:#a6c0db;margin-top:9px}
+body.game-mode.landscape-auto .grip-full-actions{margin-top:1px;gap:4px}
+body.game-mode.landscape-auto .grip-full-btn{min-height:26px;padding:4px 2px;font-size:8px;border-radius:7px}
+body.game-mode.landscape-auto .grip-auto-status{display:none}
+body.game-mode.landscape-auto .grip-section{gap:5px}
+body.game-mode.landscape-auto .grip-buttons{gap:6px}
+body.game-mode.landscape-auto .grip-key{min-height:38px;padding:6px 4px}
+@media(orientation:landscape) and (max-height:365px){
+body.game-mode.landscape-auto .grip-label{display:none}
+body.game-mode.landscape-auto .grip-key{min-height:32px;padding:4px 3px}
+body.game-mode.landscape-auto .grip-full-btn{min-height:22px;font-size:7px;padding:2px}
+body.game-mode.landscape-auto .grip-section{gap:3px}
+}
 </style>
   <link rel="stylesheet" href="./studio.css">
   <script defer src="./studio.js"></script>
@@ -548,7 +575,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
   <header class="topbar">
     <div class="brandlock">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v7M11 11h10l2 6-7 4-7-4 2-6Z"/><path d="M9 17 5 23l3 5 5-5M23 17l4 6-3 5-5-5"/><circle cx="16" cy="15" r="1.2" fill="currentColor"/></svg></div>
-      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.2</div></div>
+      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.3</div></div>
     </div>
     <div class="landscape-dock" id="landscapeDock" aria-label="Conexão no modo horizontal"></div>
     <div class="top-actions">
@@ -617,6 +644,11 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
           <button class="grip-key" type="button" id="openGrip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 12H3m0 0 3-3m-3 3 3 3M14 12h7m0 0-3-3m3 3-3 3"/></svg> Abrir garra</button>
           <button class="grip-key" type="button" id="closeGrip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h7m0 0-3-3m3 3-3 3m11-3h-7m0 0 3-3m-3 3 3 3"/></svg> Fechar garra</button>
         </div>
+        <div class="grip-full-actions" aria-label="Curso completo da garra">
+          <button type="button" id="fullOpenGrip" class="grip-full-btn" disabled>↔ Abrir 100%*</button>
+          <button type="button" id="fullCloseGrip" class="grip-full-btn" disabled>↦ Fechar 100%*</button>
+        </div>
+        <div class="grip-auto-status" role="status" id="gripAutoStatus">* Até o limite calibrado no firmware. Abertura física não medida.</div>
       </div>
       <div class="landscape-console-foot" aria-hidden="true">SEGURE PARA MOVIMENTAR</div>
     </div>
@@ -635,7 +667,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
 
   <section id="extras" class="panel extras" aria-label="Recursos avançados">
     <div class="extras-head">
-      <div><div class="kicker">04 / CONTROL LAB</div><div class="extras-heading">Mais poder no controle</div><div class="extras-sub">Sem alterar o programa da micro:bit</div></div>
+      <div><div class="kicker">04 / CONTROL LAB</div><div class="extras-heading">Mais poder no controle</div><div class="extras-sub">Firmware antigo compatível · v6 opcional para a garra completa</div></div>
       <button type="button" id="gameMode" class="mode-btn" aria-pressed="false">▣ Modo videogame</button>
     </div>
     <div class="extra-tabs" role="tablist" aria-label="Recursos avançados">
@@ -675,6 +707,18 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
         <label class="pref-row"><span><strong>Inverter P8</strong><small>Abrir ↔ fechar</small></span><input type="checkbox" data-invert="3"></label>
       </div>
       <div class="range-row"><label for="deadzone">Zona morta</label><input id="deadzone" type="range" min="15" max="45" value="24" step="1"><output id="deadzoneOut">24%</output></div>
+      <div class="grip-firmware-config">
+        <strong>Curso completo da garra (P8)</strong>
+        <p>Com o receptor antigo, os botões 100% percorrem até a faixa de 80°–100°. Para abrir e fechar completamente de verdade, calibre os extremos físicos e grave o receptor v6.</p>
+        <label for="gripFirmwareSelect">Receptor instalado</label>
+        <select id="gripFirmwareSelect" aria-label="Selecione a versão do firmware da micro:bit">
+          <option value="auto">Detectar automaticamente (recomendado)</option>
+          <option value="legacy">Receptor antigo (80° a 100°)</option>
+          <option value="v6">Firmware v6 calibrado (comandos A/Z)</option>
+        </select>
+        <div id="gripFirmwareStatus" class="grip-firmware-status">Aguardando conexão da placa.</div>
+        <a href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Como calibrar a abertura física com segurança</a>
+      </div>
       <p class="microcopy">Essas opções ajustam os comandos no celular e ficam salvas neste navegador. <strong>Não são limites físicos dos motores.</strong> Teste devagar após inverter qualquer eixo.</p>
       <button type="button" id="resetPrefs" class="btn secondary" style="margin-top:13px">Restaurar ajustes</button>
     </div>
@@ -694,7 +738,7 @@ a.ble-mini-button{text-decoration:none;display:inline-flex;align-items:center}
     </div>
   </section>
   <button type="button" class="estop active" id="estop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="m12 3 9 16a2 2 0 0 1-1.7 3H4.7A2 2 0 0 1 3 19L12 3Z"/><path d="M12 9v5m0 4h.01"/></svg><span>CONTROLE BLOQUEADO</span></button>
-  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.2</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
+  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.3</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
 </main>
 
 <div class="help-overlay" id="iphoneHelpOverlay" hidden>
