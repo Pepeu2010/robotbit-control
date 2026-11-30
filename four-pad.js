@@ -63,36 +63,55 @@
     board.appendChild(card);
     const stick=card.querySelector('.quad-stick'),thumb=card.querySelector('.quad-thumb');
     const output=card.querySelector('.quad-card-foot b');
-    function paint(next){
-      const v=clamp(next,-1,1);values[i]=v;
+    // Avoid layout thrashing: measure at touch-down, animate on RAF.
+    let geometry=null,frame=0;
+    function measure(){
       const rect=stick.getBoundingClientRect();
-      const size=thumb.offsetWidth||rect.width*.39;
-      const travel=Math.max(0,(rect.width-size)/2-9);
-      const x=m.axis==='x'?travel*v:0,y=m.axis==='y'?-travel*v:0;
+      const size=thumb.offsetWidth||rect.width*.4;
+      geometry={
+        x:rect.left+rect.width/2,
+        y:rect.top+rect.height/2,
+        travel:Math.max(1,(rect.width-size)/2-8)
+      };
+    }
+    function draw(){
+      frame=0;
+      if(!geometry)measure();
+      const v=values[i],travel=geometry.travel;
+      const x=m.axis==='x'?travel*v:0;
+      const y=m.axis==='y'?-travel*v:0;
       thumb.style.transform='translate3d(calc(-50% + '+x+'px),calc(-50% + '+y+'px),0)';
       const pct=Math.round(v*100);
       output.textContent=(pct>0?'+':'')+pct+'%';
       stick.setAttribute('aria-valuenow',String(pct));
       stick.setAttribute('aria-valuetext',v===0?'Centro':(v>0?m.positive:m.negative)+' '+Math.abs(pct)+'%');
       card.dataset.active=v===0?'false':'true';
-      bridge.activity();
+      card.style.setProperty('--q-progress',(Math.abs(v)*100).toFixed(1)+'%');
+    }
+    function paint(next,fromInput=false){
+      const v=clamp(next,-1,1);
+      if(v===values[i]&&geometry)return;
+      values[i]=v;
+      if(!frame)frame=requestAnimationFrame(draw);
+      if(fromInput){
+        bridge.activity();
+        if(v!==0)bridge.poke?.();
+      }
     }
     function move(e){
-      const r=stick.getBoundingClientRect();
-      const size=thumb.offsetWidth||r.width*.39;
-      const travel=Math.max(1,(r.width-size)/2-9);
-      const next=m.axis==='x'?(e.clientX-r.left-r.width/2)/travel:(r.top+r.height/2-e.clientY)/travel;
+      if(!geometry)measure();
+      const next=m.axis==='x'?(e.clientX-geometry.x)/geometry.travel:(geometry.y-e.clientY)/geometry.travel;
       const clipped=clamp(next,-1,1);
-      paint(Math.abs(clipped)<.055?0:Math.round(clipped*1000)/1000);
+      paint(Math.abs(clipped)<.045?0:Math.round(clipped*1000)/1000,true);
     }
     function release(id){
       if(id!==null&&pointers[i]!==id)return;
-      pointers[i]=null;paint(0);
+      pointers[i]=null;paint(0,true);
     }
     stick.addEventListener('pointerdown',e=>{
       if(e.pointerType==='mouse'&&e.button!==0)return;
       if(pointers[i]!==null||!bridge.snapshot().armed)return;
-      e.preventDefault();pointers[i]=e.pointerId;
+      e.preventDefault();measure();pointers[i]=e.pointerId;
       try{stick.setPointerCapture(e.pointerId);}catch(err){}
       move(e);
       if(navigator.vibrate)navigator.vibrate(5);
@@ -108,14 +127,14 @@
       const positive=m.axis==='x'?'ArrowRight':'ArrowUp';
       const negative=m.axis==='x'?'ArrowLeft':'ArrowDown';
       if(e.key===positive||e.key===negative){
-        e.preventDefault();if(bridge.snapshot().armed)paint(e.key===positive?.66:-.66);
-      }else if(e.key==='Escape')paint(0);
+        e.preventDefault();if(bridge.snapshot().armed)paint(e.key===positive?.78:-.78,true);
+      }else if(e.key==='Escape')paint(0,true);
     });
     stick.addEventListener('keyup',e=>{
-      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))paint(0);
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))paint(0,true);
     });
-    stick.addEventListener('blur',()=>{if(pointers[i]===null)paint(0);});
-    pads.push({stick,paint});
+    stick.addEventListener('blur',()=>{if(pointers[i]===null)paint(0,true);});
+    pads.push({stick,paint,clearGeometry(){geometry=null;}});
   }
   window.RobotbitFourAxes={
     active:true,values,pointers,
@@ -198,8 +217,8 @@
     if(document.hidden)window.RobotbitFourAxes.reset();
   });
   window.addEventListener('resize',()=>{
-    if(pointers.some(p=>p!==null))window.RobotbitFourAxes.reset();
-    else for(let i=0;i<4;i++)pads[i].paint(0);
+    window.RobotbitFourAxes.reset();
+    for(let i=0;i<4;i++){pads[i].clearGeometry();pads[i].paint(0);}
   },{passive:true});
   refresh();
   setInterval(refresh,500);
