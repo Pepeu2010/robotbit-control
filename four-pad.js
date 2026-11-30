@@ -1,4 +1,4 @@
-/* Robotbit Control 6.0: four independent analogs sharing existing BLE UART firmware. */
+/* Robotbit Control 6.1: four independent analogs sharing existing BLE UART firmware. */
 (() => {
   'use strict';
   const bridge=window.RobotbitBridge;
@@ -14,12 +14,12 @@
   ];
   const app=document.createElement('div');
   app.id='quadController';
-  app.setAttribute('role','application');
+  app.setAttribute('role','region');
   app.setAttribute('aria-label','Robotbit Control com quatro analógicos');
   app.innerHTML=[
     '<header class="quad-header">',
-      '<div class="quad-brand"><div class="quad-logo" aria-hidden="true">R₄</div>',
-      '<div><strong>Robotbit Control</strong><small>QUAD ANALOG · V6.0</small></div></div>',
+      '<div class="quad-brand"><div class="quad-logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6M7 9h10l2 5-7 4-7-4 2-5Z"/><path d="m6 14-3 5 4 3 3-5m8-3 3 5-4 3-3-5"/><circle cx="12" cy="13" r="1.2" fill="currentColor"/></svg></div>',
+      '<div class="quad-brand-copy"><strong>ROBOTBIT <em>CONTROL</em></strong><small>QUAD ENGINE / V6.1</small></div></div>',
       '<div class="quad-status" id="quadStatus" data-state="offline" role="status" aria-live="polite">',
       '<i></i><span id="quadStatusText">Desconectado</span></div>',
       '<div class="quad-header-actions">',
@@ -27,33 +27,38 @@
       '<button type="button" class="quad-btn primary" id="quadEnable" disabled>Habilitar</button>',
       '<button type="button" class="quad-btn icon" id="quadDisconnect" title="Desconectar Bluetooth" aria-label="Desconectar Bluetooth" disabled>⏻</button>',
       '<button type="button" class="quad-btn stop" id="quadStop" aria-label="Parar e bloquear os quatro motores">■ PARAR</button>',
+      '<button type="button" class="quad-btn icon" id="quadHelp" aria-label="Ajuda e segurança" title="Ajuda e diagnóstico Bluetooth">?</button>',
       '</div>',
     '</header>',
     '<div class="quad-board" id="quadBoard" aria-label="Quatro analógicos"></div>',
     '<footer class="quad-footer"><div class="quad-speed" role="group" aria-label="Velocidade por passo">',
-    '<span class="quad-footer-label">VELOCIDADE</span>',
-    '<button type="button" class="quad-speed-button" data-quad-speed="1" aria-pressed="true">1°</button>',
-    '<button type="button" class="quad-speed-button" data-quad-speed="2" aria-pressed="false">2°</button>',
-    '<button type="button" class="quad-speed-button" data-quad-speed="3" aria-pressed="false">3°</button>',
-    '</div><div class="quad-hint" id="quadHint" role="status">Solte o analógico para parar · 4 motores independentes</div></footer>'
+    '<span class="quad-footer-label">MOVIMENTO</span>',
+    '<button type="button" class="quad-speed-button" data-quad-speed="1" aria-pressed="true">PRECISO</button>',
+    '<button type="button" class="quad-speed-button" data-quad-speed="2" aria-pressed="false">NORMAL</button>',
+    '<button type="button" class="quad-speed-button" data-quad-speed="3" aria-pressed="false">RÁPIDO</button>',
+    '</div><div class="quad-hint" id="quadHint" role="status" aria-live="polite">4 eixos independentes · solte para parar</div><span class="quad-link-state" id="quadLinkState" title="Tempo médio de escrita BLE, não é latência física do motor">BLE —</span></footer>'
   ].join('');
   const pads=[];
   const board=app.querySelector('#quadBoard');
   for(let i=0;i<motors.length;i++){
     const m=motors[i],card=document.createElement('section');
     card.className='quad-card';card.style.setProperty('--qc',m.color);
-    card.dataset.active='false';
+    card.dataset.active='false';card.style.setProperty('--q-progress','0%');
+    const icon=i===3?
+      '<svg class="quad-claw-model" viewBox="0 0 52 34" fill="none" aria-hidden="true"><path d="M26 27V20M20 28H32M21 20H31" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g class="quad-finger-left"><path d="M22 18h-6c-2 0-3-2-3-4V7m0 0 5-3" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g><g class="quad-finger-right"><path d="M30 18h6c2 0 3-2 3-4V7m0 0-5-3" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g><circle cx="26" cy="20" r="3" fill="currentColor" opacity=".55"/></svg>':
+      '<span class="quad-index">CH / 0'+(i+1)+'</span>';
     card.innerHTML=[
       '<div class="quad-card-head">',
-        '<div class="quad-card-title"><strong>'+m.name+'</strong><small>MOTOR '+m.number+'</small></div>',
-        '<span class="quad-chip">'+m.pin+'</span>',
+        '<div class="quad-card-title"><span class="quad-index">CH / 0'+(i+1)+'</span><strong>'+m.name+'</strong><small>CONTROLE '+m.pin+'</small></div>',
+        '<div class="quad-card-meta">'+icon+'<span class="quad-chip">'+m.pin+'</span></div>',
       '</div>',
       '<div class="quad-stick-area">',
       '<div class="quad-stick" data-dir="'+m.axis+'" tabindex="0" role="slider" ',
       'aria-label="'+m.name+': '+m.negative+' / '+m.positive+'" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">',
-      '<span class="quad-stick-guide"></span><span class="quad-stick-notch"></span>',
+      '<span class="quad-stick-guide"></span><span class="quad-stick-notch"></span><span class="quad-stick-center-mark"></span>',
       '<span class="quad-thumb"></span></div></div>',
-      '<div class="quad-card-foot"><span>'+m.negative+'</span><b>0%</b><span>'+m.positive+'</span></div>'
+      '<div class="quad-card-foot"><span>'+m.negative+'</span><b>0%</b><span>'+m.positive+'</span></div>',
+      '<div class="quad-power-line" aria-hidden="true"><div></div></div>'
     ].join('');
     board.appendChild(card);
     const stick=card.querySelector('.quad-stick'),thumb=card.querySelector('.quad-thumb');
