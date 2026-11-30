@@ -139,3 +139,9 @@ body.studio-subpage .studio-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 .studio-motor-card input[type=range]{width:100%;accent-color:#87ddc5;touch-action:pan-y}
 .studio-motor-card:focus-within{border-color:#87d4c6;box-shadow:0 0 0 2px #59bca829}
 @media(max-width:440px){.studio-motor-tuning{grid-template-columns:1fr}}
+
+.studio-jog-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
+.studio-jog-actions .studio-button{width:100%;min-width:0;font-size:10px}
+.studio-jog-actions .studio-button:first-child{border-color:#4f7595}
+.studio-jog-actions .studio-button:last-child{border-color:#419684;color:#bffce5}
+.studio-jog-actions .studio-button:disabled{opacity:.35}
