@@ -7,7 +7,7 @@
   const bridge=window.RobotbitBridge;
   if(!bridge){console.warn('RobotbitBridge não encontrado; Studio indisponível.');return;}
   const storage='robotbit-studio-v5';
-  const optionsDefault={cautious:false,idleSeconds:60,curve:1,sensitivity:1,hand:'right',theme:'blue',reduced:false};
+  const optionsDefault={cautious:false,idleSeconds:60,curve:1,sensitivity:1,motorSensitivity:[1,.85,.75,.65],hand:'right',theme:'blue',reduced:false};
   const tabs=[
     ['control','Controle','◈'],['studio','Estúdio 3D','⬡'],
     ['motion','Movimentos','⏺'],['missions','Missões','◎'],
@@ -44,6 +44,8 @@
   const opts=Object.assign({},optionsDefault,stored.options||{});
   opts.curve=clamp(Number(opts.curve)||1,.55,2.6);
   opts.sensitivity=clamp(Number(opts.sensitivity)||1,.4,1.8);
+  opts.motorSensitivity=(Array.isArray(opts.motorSensitivity)&&opts.motorSensitivity.length===4?
+    opts.motorSensitivity:[1,.85,.75,.65]).map((v,i)=>clamp(Number(v)||[1,.85,.75,.65][i],.45,1.3));
   opts.idleSeconds=[0,30,60,120].includes(Number(opts.idleSeconds))?Number(opts.idleSeconds):60;
   opts.cautious=!!opts.cautious;
   opts.hand=opts.hand==='left'?'left':'right';
@@ -91,10 +93,17 @@
   function controlMarkup(){
     return '<section class="studio-card" id="studioControlPro">'+
       '<div class="studio-row between"><div><div class="studio-eyebrow">CONTROL PRO · AJUSTES AO VIVO</div><h3 style="margin:6px 0">Seu jeito de controlar</h3><p>Os ajustes alteram a resposta dos joysticks sem mudar o firmware.</p></div>'+
-      '<span class="studio-tag">V5.0</span></div>'+
+      '<span class="studio-tag">V5.6 · ANTI-TREMOR</span></div>'+
       '<div class="studio-two" style="margin-top:12px">'+
       '<label class="studio-field"><span class="studio-label">Sensibilidade <output id="ctrlSensVal">'+opts.sensitivity.toFixed(1)+'×</output></span><input id="ctrlSens" type="range" min=".4" max="1.8" step=".1" value="'+opts.sensitivity+'"></label>'+
       '<label class="studio-field"><span class="studio-label">Curva de resposta <output id="ctrlCurveVal">'+opts.curve.toFixed(2)+'</output></span><input id="ctrlCurve" type="range" min=".55" max="2.6" step=".05" value="'+opts.curve+'"></label></div>'+
+      '<div class="studio-divider"></div><h3>Resposta por motor</h3><p>Ajuste apenas a cadência dos comandos. Isso não altera torque nem limites físicos.</p>'+
+      '<div class="studio-motor-tuning">'+
+      ['P12 · Base','P13 · Braço','P14 · Pulso','P8 · Garra'].map((name,i)=>
+        '<label class="studio-field studio-motor-card"><span class="studio-label">'+name+' <output id="ctrlMotorOut'+i+'">'+Math.round(opts.motorSensitivity[i]*100)+'%</output></span>'+
+        '<input data-motor-sensitivity="'+i+'" aria-label="Resposta '+name+'" type="range" min=".45" max="1.3" step=".05" value="'+opts.motorSensitivity[i]+'"></label>').join('')+
+      '</div>'+
+      '<div class="studio-banner" style="margin-top:12px"><span>◈</span><div><strong>Modo anti-tremor ativo:</strong> zona morta com histerese, filtragem de entradas, intervalo por servo e bloqueio de inversões rápidas.</div></div>'+
       '<div class="studio-row between" style="margin-top:13px"><label class="studio-check"><input type="checkbox" id="ctrlHand" '+(opts.hand==='left'?'checked':'')+'> Preferir joysticks invertidos (canhoto)</label>'+
       '<button class="studio-button sm" data-action="reset-response">Padrão</button></div>'+
       '<p class="studio-muted" style="margin-top:10px">Movimentos menores enviam comandos com menor frequência. Mantenha o modo Preciso durante os primeiros testes.</p></section>';
@@ -278,6 +287,7 @@
     '<div class="studio-row between" style="margin-top:13px"><div><h3>Log de eventos</h3><p>Os 200 eventos mais recentes ficam somente nesta sessão.</p></div>'+
     '<div class="studio-row">'+button('Exportar CSV','export-diag','sm')+button('Limpar log','clear-diag','sm')+'</div></div>'+
     '<div id="diagLog" class="studio-log" aria-live="off" style="margin-top:11px"></div></div>'+
+    '<div class="studio-card" style="margin-top:12px"><h3>Estabilidade dos quatro motores</h3><p>Indicadores do filtro de joystick, não sensores de posição.</p><div id="motorDiag" class="studio-stats" style="margin-top:12px"></div></div>'+
     '<div class="studio-banner" style="margin-top:12px"><div>ℹ</div><div>Tempo de escrita BLE não é o tempo de resposta mecânica. Esta página não lê bateria, corrente, força ou ângulos físicos dos servos.</div></div>';
   }
   function safetyMarkup(){
@@ -373,6 +383,13 @@
     root.innerHTML=metrics().map(([v,label])=>
       '<div class="studio-stat"><strong>'+escapeHTML(v)+'</strong><span>'+escapeHTML(label)+'</span></div>').join('');
     drawLog();
+    const motorDiag=$('motorDiag');
+    if(motorDiag&&bridge.motorDiagnostics){
+      const d=bridge.motorDiagnostics();
+      motorDiag.innerHTML=d.channels.map((name,i)=>
+        '<div class="studio-stat"><strong>'+Math.round((d.filtered[i]||0)*100)+'%</strong>'+
+        '<span>'+name+' · '+(d.engaged[i]?'entrada ativa':'estável')+'</span></div>').join('');
+    }
     const cv=$('diagChart');
     if(cv){
       const ctx=cv.getContext('2d');if(ctx){
@@ -552,6 +569,8 @@
     for(const key of Object.keys(optionsDefault))opts[key]=newOpts[key];
     opts.curve=clamp(Number(opts.curve)||1,.55,2.6);
     opts.sensitivity=clamp(Number(opts.sensitivity)||1,.4,1.8);
+  opts.motorSensitivity=(Array.isArray(opts.motorSensitivity)&&opts.motorSensitivity.length===4?
+    opts.motorSensitivity:[1,.85,.75,.65]).map((v,i)=>clamp(Number(v)||[1,.85,.75,.65][i],.45,1.3));
     opts.idleSeconds=[0,30,60,120].includes(Number(opts.idleSeconds))?Number(opts.idleSeconds):60;
     opts.hand=opts.hand==='left'?'left':'right';
     opts.theme=['blue','teal','violet'].includes(opts.theme)?opts.theme:'blue';
@@ -566,7 +585,7 @@
   }
   function profileSnapshot(){
     let legacy=null;try{legacy=JSON.parse(localStorage.getItem('robotbit-control-v4-settings')||'null')}catch(e){}
-    return {options:Object.assign({},opts),legacy:legacy};
+    return {options:Object.assign({},opts,{motorSensitivity:opts.motorSensitivity.slice()}),legacy:legacy};
   }
   function renderProfiles(){
     const list=$('profileList');if(!list)return;
@@ -770,6 +789,14 @@
     const id=event.target.id;
     if(id==='ctrlSens'){opts.sensitivity=clamp(Number(event.target.value),.4,1.8);persist();updateControlPro();}
     if(id==='ctrlCurve'){opts.curve=clamp(Number(event.target.value),.55,2.6);persist();updateControlPro();}
+    const motorIndex=event.target.dataset.motorSensitivity;
+    if(motorIndex!==undefined){
+      const i=Number(motorIndex);
+      if(i>=0&&i<4){
+        opts.motorSensitivity[i]=clamp(Number(event.target.value)||1,.45,1.3);
+        persist();updateControlPro();
+      }
+    }
   });
   controlPro.addEventListener('change',event=>{
     if(event.target.id==='ctrlHand'){
@@ -778,7 +805,7 @@
   });
   controlPro.addEventListener('click',event=>{
     if(event.target.closest('[data-action="reset-response"]')){
-      opts.curve=1;opts.sensitivity=1;persist();updateControlPro();notice('Resposta padrão restaurada.');
+      opts.curve=1;opts.sensitivity=1;opts.motorSensitivity=[1,.85,.75,.65];persist();updateControlPro();notice('Resposta padrão anti-tremor restaurada.');
     }
   });
   function updateControlPro(){
@@ -786,6 +813,12 @@
     if($('ctrlCurve'))$('ctrlCurve').value=String(opts.curve);
     if($('ctrlSensVal'))$('ctrlSensVal').textContent=opts.sensitivity.toFixed(1)+'×';
     if($('ctrlCurveVal'))$('ctrlCurveVal').textContent=opts.curve.toFixed(2);
+    for(let i=0;i<4;i++){
+      const slider=controlPro.querySelector('[data-motor-sensitivity="'+i+'"]');
+      if(slider&&document.activeElement!==slider)slider.value=String(opts.motorSensitivity[i]);
+      const output=$('ctrlMotorOut'+i);
+      if(output)output.textContent=Math.round(opts.motorSensitivity[i]*100)+'%';
+    }
   }
   // Strong controls remain usable in landscape and require no app navigation.
   window.addEventListener('resize',()=>{
