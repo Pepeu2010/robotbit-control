@@ -10,6 +10,14 @@
 # ALTERE APENAS APOS TESTE FISICO:
 GARRA_ABERTA = 100
 GARRA_FECHADA = 80
+# Permite montagens com sentido de giro invertido.
+GARRA_MIN = GARRA_FECHADA
+GARRA_MAX = GARRA_ABERTA
+SENTIDO_ABRIR = 1
+if GARRA_ABERTA < GARRA_FECHADA:
+    GARRA_MIN = GARRA_ABERTA
+    GARRA_MAX = GARRA_FECHADA
+    SENTIDO_ABRIR = -1
 BASE_MIN = 80
 BASE_MAX = 100
 BRACO_MIN = 80
@@ -92,10 +100,10 @@ def receber():
         pins.servo_write_pin(AnalogPin.P14, pos14)
     elif comando == "O":
         # Preserva o protocolo antigo: O aumenta o angulo da garra.
-        alvo8 = limitar(alvo8 + passo, GARRA_FECHADA, GARRA_ABERTA)
+        alvo8 = limitar(alvo8 + passo * SENTIDO_ABRIR, GARRA_MIN, GARRA_MAX)
         movimento_total = False
     elif comando == "C":
-        alvo8 = limitar(alvo8 - passo, GARRA_FECHADA, GARRA_ABERTA)
+        alvo8 = limitar(alvo8 - passo * SENTIDO_ABRIR, GARRA_MIN, GARRA_MAX)
         movimento_total = False
     elif comando == "A":
         # Abrir ate o limite SEGURO calibrado da garra.
