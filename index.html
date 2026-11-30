@@ -1737,7 +1737,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     render();
     const opening=direction==='open';
     const version=isV6Firmware()?'v6':'legacy';
-    const command=opening?'O':'C';
+    const command=opening?(preferences.invert[3]?'C':'O'):(preferences.invert[3]?'O':'C');
     setGripStatus((opening?'Abrindo':'Fechando')+' até o limite configurado...');
     emitV5('grip',{phase:'start',mode:version,direction,at:Date.now()});
     if(version==='v6'){
