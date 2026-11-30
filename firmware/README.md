@@ -13,6 +13,20 @@ A **micro:bit é o periférico BLE**: ela **anuncia** seu sinal; o navegador Saf
 7. No Safari com beacio ativado (ou Chrome Android), abra **https://robotbit-control.vercel.app/bluetooth-test.html**. Toque em **Buscar dispositivos BLE** e procure **BBC micro:bit**. Não é necessário entrar nas configurações do Bluetooth do iPhone e tentar fazer pareamento do sistema.
 8. Se a placa aparecer e o teste indicar **serviço UART encontrado**, a rádio BLE está funcionando. Volte ao MakeCode, **mantenha Bluetooth e No Pairing Required** e grave o receptor completo `receptor-makecode-v6.py`. Só depois volte ao controle da garra.
 
+## Garra fecha, mas não tem força de aperto?
+
+**Não existe botão de “torque máximo” no Web Bluetooth.** Os comandos apenas definem a posição desejada do servo; a força real depende do motor, da alimentação e da mecânica.
+
+1. **Não chega a encostar no objeto:** a faixa P8 pode estar curta. Ajuste `GARRA_FECHADA` aos poucos no firmware v6, observando o curso real. Pare antes de pressionar o batente.
+2. **Fecha corretamente, mas deixa o objeto escapar:** verifique a fixação da garra e das engrenagens, superfície de contato das pontas, atrito e comprimento da alavanca. Uma alavanca menor pode gerar maior força na ponta, com menor alcance.
+3. **Perde força ou treme quando começa a segurar:** confirme o modelo exato do servo e a alimentação correta da Robotbit. Um SG90 típico opera por volta de 4,8–6 V; não use tensões acima das especificações do seu servo **nem** da versão da sua placa Robotbit. Use alimentação dimensionada para a corrente dos servos, sem alimentar os motores pelo pino de sinal da micro:bit.
+4. **Fica zumbindo, esquentando, estalando ou reinicia a micro:bit:** interrompa os movimentos, remova a carga e examine travamento, ligação dos fios e fonte. Não tente compensar aumentando o ângulo para além da posição física alcançável.
+5. **Precisa segurar objetos mais pesados:** talvez seja necessário um servo com mais torque e/ou outro mecanismo. Verifique antes se a placa pode fornecer a corrente exigida ou utilize driver/fonte adequados, com terra comum e tensão correta.
+
+Os **botões Abrir e Fechar do site** percorrem os extremos programados; o joystick direito permite ajustes graduais. No receptor antigo, a faixa inicial é de apenas 80° a 100°. No v6, os limites são configurados no início de `receptor-makecode-v6.py`. **Não é seguro colocar 0° ou 180° como tentativa de ganhar força.**
+
+---
+
 ## Se o teste falhar
 
 - **Nada aparece na lista**: verifique se a extensão Bluetooth e a configuração No Pairing Required foram salvas antes de baixar/gravar o programa; reinicie a micro:bit; aproxime o celular; deixe outros aplicativos desconectados; confira a permissão do beacio para o site no Safari.
