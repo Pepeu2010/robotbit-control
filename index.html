@@ -579,10 +579,14 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
 .grip-power-guide b{color:#e4eefc}
 body.game-mode.landscape-auto .grip-key{min-height:46px}
 </style>
+  <script>
+    document.documentElement.classList.add('quad-booting');
+    setTimeout(()=>document.documentElement.classList.remove('quad-booting'),3500);
+  </script>
   <link rel="stylesheet" href="./studio.css">
-  <link rel="stylesheet" href="./four-pad.css">
+  <link rel="stylesheet" href="./four-pad.css?v=6.1">
   <script defer src="./studio.js"></script>
-  <script defer src="./four-pad.js"></script>
+  <script defer src="./four-pad.js?v=6.1"></script>
 </head>
 <body>
 <main class="page">
@@ -724,10 +728,10 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
         <select id="gripFirmwareSelect" aria-label="Selecione a versão do firmware da micro:bit">
           <option value="auto">Detectar automaticamente (recomendado)</option>
           <option value="legacy">Receptor antigo (80° a 100°)</option>
-          <option value="v6">Firmware v6 calibrado (comandos A/Z)</option>
+          <option value="v6">Firmware calibrado v6–v8 (comandos A/Z)</option>
         </select>
         <div id="gripFirmwareStatus" class="grip-firmware-status">Aguardando conexão da placa.</div>
-        <a href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Como calibrar a abertura física com segurança</a>
+        <a href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/CONTROLE-SUAVE-V8.md" target="_blank" rel="noopener noreferrer">Como calibrar a abertura física com segurança</a>
       </div>
       <div class="grip-power-guide">
         <strong>Garra fraca? Verifique antes de aumentar o ângulo.</strong>
@@ -858,7 +862,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     return firmwarePreference==='v6'||(firmwarePreference==='auto'&&firmwareDetected);
   }
   function updateFirmwareStatus(){
-    const status=firmwareDetected?'Receptor compatível (v6/v7) identificado pelo UART.':
+    const status=firmwareDetected?'Receptor compatível (v6/v7/v8) identificado pelo UART.':
       firmwarePreference==='v6'?'Modo v6 selecionado manualmente. Confirme o firmware instalado.':
       firmwarePreference==='legacy'?'Modo receptor antigo. Curso físico limitado aos extremos programados.':
       'Aguardando identificação. Sem confirmação, usa comandos antigos seguros.';
@@ -890,10 +894,10 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     firmwareRxBuffer=lines.pop()||'';
     for(const chunk of lines){
       const line=chunk.trim();
-      if(line==='RB6'||line==='RB7'){
+      if(line==='RB6'||line==='RB7'||line==='RB8'){
         firmwareDetected=true;
         updateFirmwareStatus();
-        emitV5('firmware',{version:line==='RB7'?'v7':'v6',at:Date.now()});
+        emitV5('firmware',{version:line==='RB8'?'v8':line==='RB7'?'v7':'v6',at:Date.now()});
       }else if(line==='GRIP_OK'&&gripAuto.waitingAck){
         finishGripAuto('Comando concluído pelo receptor v6. Curso físico depende da calibração.');
         emitV5('grip',{phase:'ack',mode:'v6',at:Date.now()});
@@ -1973,7 +1977,7 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
       if(++checks>=24 || supportedBluetooth())clearInterval(watcher);
     },500);
     if(isIOSSafari&&!supportedBluetooth()&&!savedHelpChoice()){
-      setTimeout(()=>{if(!supportedBluetooth()&&!connected&&!bleConnecting)showIphoneHelp(true);},1800);
+      setTimeout(()=>{if(!document.body.classList.contains('quad-interface')&&!supportedBluetooth()&&!connected&&!bleConnecting)showIphoneHelp(true);},1800);
     }
   }
 })();
