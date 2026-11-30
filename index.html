@@ -766,6 +766,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
   // UART do micro:bit (documentação oficial: escrita do CELULAR na característica RX 0003).
   const UART_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
   const UART_WRITE = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+  const UART_NOTIFY = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
   const $ = id => document.getElementById(id);
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isIOSSafari=isIOS && /Safari\//.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|DuckDuckGo|Instagram|FBAN|FBAV/.test(navigator.userAgent);
@@ -823,7 +824,82 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     }
   });
   const textEncoder = new TextEncoder();
-  let bleDevice = null, bleWrite = null, connected = false, armed = false;
+  let bleDevice = null, bleWrite = null, bleNotify=null, connected = false, armed = false;
+  const firmwareSelect=$('gripFirmwareSelect');
+  const firmwareStatus=$('gripFirmwareStatus');
+  const gripStatus=$('gripAutoStatus');
+  const fullOpen=$('fullOpenGrip'),fullClose=$('fullCloseGrip');
+  const gripAuto={token:0,running:false,waitingAck:false,waitTimer:null,command:''};
+  let firmwareDetected=false;
+  const firmwarePrefKey='robotbit-grip-fw-v53';
+  let firmwarePreference='auto';
+  try{
+    const saved=localStorage.getItem(firmwarePrefKey);
+    if(['auto','legacy','v6'].includes(saved))firmwarePreference=saved;
+  }catch(e){}
+  firmwareSelect.value=firmwarePreference;
+  function isV6Firmware(){
+    return firmwarePreference==='v6'||(firmwarePreference==='auto'&&firmwareDetected);
+  }
+  function updateFirmwareStatus(){
+    const status=firmwareDetected?'Receptor v6 identificado pelo UART.':
+      firmwarePreference==='v6'?'Modo v6 selecionado manualmente. Confirme o firmware instalado.':
+      firmwarePreference==='legacy'?'Modo receptor antigo. Curso físico limitado aos extremos programados.':
+      'Aguardando identificação. Sem confirmação, usa comandos antigos seguros.';
+    firmwareStatus.textContent=status;
+    fullOpen.title=isV6Firmware()?'Até o limite P8 calibrado no firmware v6':'Até o limite P8 do receptor antigo (normalmente 80°–100°)';
+    fullClose.title=fullOpen.title;
+  }
+  function setGripStatus(message){gripStatus.textContent=message;}
+  function finishGripAuto(message){
+    gripAuto.running=false;gripAuto.waitingAck=false;
+    clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
+    if(message)setGripStatus(message);
+    render();
+  }
+  function cancelGripAuto(){
+    gripAuto.token++;
+    gripAuto.running=false;gripAuto.waitingAck=false;
+    clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
+    render();
+  }
+  function onFirmwareNotify(event){
+    const data=event?.target?.value||event?.currentTarget?.value;
+    if(!data)return;
+    let message='';
+    try{message=new TextDecoder().decode(data);}catch(e){return;}
+    for(const chunk of message.split(/[\r\n]+/)){
+      const line=chunk.trim();
+      if(line==='RB6'){
+        firmwareDetected=true;
+        updateFirmwareStatus();
+        emitV5('firmware',{version:'v6',at:Date.now()});
+      }else if(line==='GRIP_OK'&&gripAuto.waitingAck){
+        finishGripAuto('Comando concluído pelo receptor v6. Curso físico depende da calibração.');
+        emitV5('grip',{phase:'ack',mode:'v6',at:Date.now()});
+      }
+    }
+  }
+  async function setupFirmwareNotification(service){
+    try{
+      const notification=await service.getCharacteristic(UART_NOTIFY);
+      await notification.startNotifications();
+      if(!connected)return;
+      notification.addEventListener('characteristicvaluechanged',onFirmwareNotify);
+      bleNotify=notification;
+      await write('?'); // Somente consulta versao; nao move motores.
+    }catch(e){
+      // Firmware antigo ou beacio sem suporte a notificacoes.
+      console.info('UART TX nao disponivel; comandos antigos seguem ativos.',e);
+      updateFirmwareStatus();
+    }
+  }
+  firmwareSelect.addEventListener('change',()=>{
+    firmwarePreference=['auto','legacy','v6'].includes(firmwareSelect.value)?firmwareSelect.value:'auto';
+    try{localStorage.setItem(firmwarePrefKey,firmwarePreference);}catch(e){}
+    updateFirmwareStatus();
+  });
+  updateFirmwareStatus();
   let bleConnecting=false, bleStage='Aguardando', bleLastError=null;
   let rememberedProbeRunning=false,autoReconnectAttempted=false,userDisconnected=false,lastBeacioReady=false;
   let beacioAutostartTimer=null;
@@ -1313,6 +1389,12 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     document.body.classList.toggle('is-armed',armed);
     ui.statusText.textContent=connected?(armed?'Controle ativo':'Conectado'):(isIOSSafari?(supportedBluetooth()?'BLE pronto':'Ativar beacio'):'Desconectado');
     ui.connect.disabled=connected||bleConnecting;ui.enable.disabled=!connected||armed;ui.disconnect.disabled=!connected||bleConnecting;
+    fullOpen.disabled=!connected||!armed||gripAuto.running;
+    fullClose.disabled=!connected||!armed||gripAuto.running;
+    fullOpen.classList.toggle('running',gripAuto.running&&gripAuto.command==='open');
+    fullClose.classList.toggle('running',gripAuto.running&&gripAuto.command==='close');
+    ui.openGrip.disabled=gripAuto.running||!armed;
+    ui.closeGrip.disabled=gripAuto.running||!armed;
     ui.stop.classList.toggle('active',!armed);
     ui.stop.querySelector('span').textContent=armed?'PARAR E BLOQUEAR':'CONTROLE BLOQUEADO';
     $('liveBadge').textContent=armed?'MOVIMENTO ATIVO':'BLOQUEADO';
@@ -1338,7 +1420,11 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     render();
   }
   function onDisconnected() {
-    connected=false; armed=false; bleWrite=null; stopTicker(); resetAxes();
+    connected=false; armed=false; bleWrite=null; bleNotify=null;
+    firmwareDetected=false;updateFirmwareStatus();
+    gripAuto.token++;clearTimeout(gripAuto.waitTimer);gripAuto.waitTimer=null;
+    gripAuto.running=false;gripAuto.waitingAck=false;
+    stopTicker(); resetAxes();
     ui.device.textContent='Bluetooth desconectado. Reconecte a micro:bit para continuar.';
     updateBeacioUI();
     reportBle('Desconectado','A placa perdeu a conexão. Ligue novamente a micro:bit e use Reconectar placa ou Conectar micro:bit.','error');
@@ -1370,9 +1456,9 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     }
   }
   function stopTicker(){ if(tickTimer!==null){clearInterval(tickTimer);tickTimer=null;} }
-  function startTicker(){stopTicker();tickTimer=setInterval(sendTick,55);}
+  function startTicker(){stopTicker();v5State.axisLastAt=[0,0,0,0];v5State.globalLastAt=0;tickTimer=setInterval(sendTick,36);}
   function sendTick(){
-    if(!connected||!armed||sendingMove||document.hidden)return;
+    if(!connected||!armed||gripAuto.running||sendingMove||document.hidden)return;
     const settings=v5Settings();
     const inactivity=Number(settings.idleSeconds)||0;
     if(inactivity>0&&Date.now()-v5State.lastInput>inactivity*1000){
@@ -1380,30 +1466,37 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
       void stop();return;
     }
     if(settings.cautious&&ui.speed.value!=='1'){
-      ui.speed.value='1';render();void write('1');
+      ui.speed.value='1';render();void write('1');return;
     }
     const axes=effectiveAxes();
     const codes=[['L','R'],['B','F'],['D','U'],['O','C']];
+    const deadzone=clamp(preferences.deadzone/100,.15,.45);
     const curve=clamp(Number(settings.curve)||1,.55,2.6);
     const sensitivity=clamp(Number(settings.sensitivity)||1,.4,1.8);
-    const deadzone=preferences.deadzone/100;
-    for(let i=0;i<4;i++){
+    const now=performance.now();
+    if(!v5State.axisLastAt)v5State.axisLastAt=[0,0,0,0];
+    if(now-(v5State.globalLastAt||0)<86)return;
+    let chosen='',axis=-1;
+    for(let n=0;n<4;n++){
+      const i=(nextAxis+n)%4;
       const magnitude=Math.abs(axes[i]);
-      if(magnitude>=deadzone){
-        const strength=Math.min(1,Math.pow(magnitude,curve)*sensitivity);
-        v5State.budgets[i]=Math.min(1.75,v5State.budgets[i]+Math.max(.08,strength));
-      }else v5State.budgets[i]=0;
-    }
-    let chosen='';
-    for(let i=0;i<4;i++){
-      const index=(nextAxis+i)%4;
-      if(v5State.budgets[index]>=1){
-        chosen=codes[index][axes[index]>0?1:0];
-        v5State.budgets[index]-=1;nextAxis=(index+1)%4;break;
+      if(magnitude<=deadzone){
+        v5State.axisLastAt[i]=0;
+        continue;
       }
+      const normalized=clamp((magnitude-deadzone)/(1-deadzone),0,1);
+      const intensity=clamp(Math.pow(normalized,curve)*sensitivity,0,1);
+      const interval=260-intensity*172; // perto do centro: preciso; no limite: mais fluido
+      const last=v5State.axisLastAt[i]||0;
+      if(last!==0&&now-last<interval)continue;
+      chosen=codes[i][axes[i]>0?1:0];
+      axis=i;nextAxis=(i+1)%4;break;
     }
     if(!chosen)return;
-    sendingMove=true;write(chosen).finally(()=>{sendingMove=false;});
+    v5State.axisLastAt[axis]=now;
+    v5State.globalLastAt=now;
+    sendingMove=true;
+    write(chosen).finally(()=>{sendingMove=false;});
   }
   async function connectWithDevice(device){
     bleStage='Ligando ao GATT';
@@ -1425,7 +1518,9 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     bleDevice.removeEventListener('gattserverdisconnected',onDisconnected);
     bleDevice.addEventListener('gattserverdisconnected',onDisconnected);
     bleWrite=writeChar;connected=true;armed=false;bleLastError=null;
-    updateBeacioUI();resetAxes();render();
+    firmwareDetected=false;bleNotify=null;
+    updateFirmwareStatus();updateBeacioUI();resetAxes();render();
+    void setupFirmwareNotification(service);
     const name=device.name||'micro:bit';
     ui.device.textContent='Conectado a '+name+'. Toque em Habilitar controle.';
     reportBle('Conectado','Serviço UART e característica de escrita encontrados. Agora habilite o controle.','success');
@@ -1510,11 +1605,13 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     // Firmware só aceita comandos de movimento depois de receber '#'.
     if(await write('#')) {
       v5State.lastInput=Date.now();v5State.budgets.fill(0);
+      setGripStatus('Garra pronta. Use os botões ou os joysticks.');
       armed=true;render();await write(ui.speed.value);startTicker();toast('Controle habilitado. Movimente com cuidado.');
     }
   }
   async function stop() {
-    armed=false;stopTicker();v5State.budgets.fill(0);resetAxes();render();
+    armed=false;stopTicker();v5State.budgets.fill(0);cancelGripAuto();resetAxes();render();
+    setGripStatus('Movimento interrompido. Habilite para continuar.');
     emitV5('safety',{type:'disarmed',at:Date.now()});
     if(connected) await write('!');
     toast('Comandos bloqueados. Para retomar, toque em Habilitar.');
@@ -1549,8 +1646,9 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
       const scale=Math.min(1,radius/Math.max(1,Math.hypot(dx,dy)));
       targetX=dx*scale;targetY=dy*scale;
       let nx=targetX/radius,ny=-targetY/radius;
-      state.x=Math.abs(nx)<.24?0:Math.round(nx*100)/100;
-      state.y=Math.abs(ny)<.24?0:Math.round(ny*100)/100;
+      const zone=preferences.deadzone/100;
+      state.x=Math.abs(nx)<zone?0:Math.round(nx*100)/100;
+      state.y=Math.abs(ny)<zone?0:Math.round(ny*100)/100;
       queuePaint();render();
     }
     function begin(id,x,y){
