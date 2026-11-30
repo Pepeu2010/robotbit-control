@@ -1525,6 +1525,8 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
         // Never transmit a queued analog command after its finger has lifted.
         if(!connected||!armed||Math.abs(nowVal)<preferences.deadzone/100+.04
            ||Math.sign(nowVal)!==guard.direction)return false;
+        const currentEpoch=window.RobotbitFourAxes?.motionEpoch?.[guard.axis];
+        if(guard.epoch!==undefined&&currentEpoch!==guard.epoch)return false;
       }
       const data = textEncoder.encode(code+'\n');
       const props = bleWrite.properties || {};
@@ -1649,7 +1651,8 @@ body.game-mode.landscape-auto .grip-key{min-height:46px}
     motorControl.lastAnyAt=now;
     nextAxis=(picked+1)%4;
     sendingMove=true;
-    write(command,{axis:picked,direction:motorControl.direction[picked]}).finally(()=>{sendingMove=false;});
+    write(command,{axis:picked,direction:motorControl.direction[picked],
+      epoch:window.RobotbitFourAxes?.motionEpoch?.[picked]}).finally(()=>{sendingMove=false;});
   }
   async function connectWithDevice(device){
     bleStage='Ligando ao GATT';
