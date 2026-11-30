@@ -99,10 +99,16 @@
       '<label class="studio-field"><span class="studio-label">Curva de resposta <output id="ctrlCurveVal">'+opts.curve.toFixed(2)+'</output></span><input id="ctrlCurve" type="range" min=".55" max="2.6" step=".05" value="'+opts.curve+'"></label></div>'+
       '<div class="studio-divider"></div><h3>Resposta por motor</h3><p>Ajuste apenas a cadência dos comandos. Isso não altera torque nem limites físicos.</p>'+
       '<div class="studio-motor-tuning">'+
-      ['P12 · Base','P13 · Braço','P14 · Pulso','P8 · Garra'].map((name,i)=>
-        '<label class="studio-field studio-motor-card"><span class="studio-label">'+name+' <output id="ctrlMotorOut'+i+'">'+Math.round(opts.motorSensitivity[i]*100)+'%</output></span>'+
-        '<input data-motor-sensitivity="'+i+'" aria-label="Resposta '+name+'" type="range" min=".45" max="1.3" step=".05" value="'+opts.motorSensitivity[i]+'"></label>').join('')+
-      '</div>'+
+      ['P12 · Base','P13 · Braço','P14 · Pulso','P8 · Garra'].map((name,i)=>{
+        const codes=[['L','R'],['B','F'],['D','U'],['O','C']][i];
+        const labels=[['Esq','Dir'],['Trás','Frente'],['Baixo','Cima'],['Abrir','Fechar']][i];
+        return '<div class="studio-field studio-motor-card">'+
+          '<label class="studio-label" for="ctrlMotor'+i+'">'+name+' <output id="ctrlMotorOut'+i+'">'+Math.round(opts.motorSensitivity[i]*100)+'%</output></label>'+
+          '<input id="ctrlMotor'+i+'" data-motor-sensitivity="'+i+'" aria-label="Resposta '+name+'" type="range" min=".45" max="1.3" step=".05" value="'+opts.motorSensitivity[i]+'">'+
+          '<div class="studio-jog-actions"><button type="button" data-motor-jog="'+codes[0]+'" class="studio-button sm">'+labels[0]+' · 1°</button>'+
+          '<button type="button" data-motor-jog="'+codes[1]+'" class="studio-button sm">'+labels[1]+' · 1°</button></div></div>';
+      }).join('')+
+      '</div><p class="studio-muted" style="margin-top:8px">Teste 1°: exige Bluetooth conectado e controle habilitado. A posição real do servo não é medida. Não force batentes.</p>'+
       '<div class="studio-banner" style="margin-top:12px"><span>◈</span><div><strong>Modo anti-tremor ativo:</strong> zona morta com histerese, filtragem de entradas, intervalo por servo e bloqueio de inversões rápidas.</div></div>'+
       '<div class="studio-row between" style="margin-top:13px"><label class="studio-check"><input type="checkbox" id="ctrlHand" '+(opts.hand==='left'?'checked':'')+'> Preferir joysticks invertidos (canhoto)</label>'+
       '<button class="studio-button sm" data-action="reset-response">Padrão</button></div>'+
@@ -803,7 +809,18 @@
       opts.hand=event.target.checked?'left':'right';persist();applyPrefs();
     }
   });
-  controlPro.addEventListener('click',event=>{
+  controlPro.addEventListener('click',async event=>{
+    const jogButton=event.target.closest('[data-motor-jog]');
+    if(jogButton){
+      if(!bridge.snapshot().armed){notice('Primeiro conecte e habilite o controle Bluetooth.');return;}
+      jogButton.disabled=true;
+      try{
+        const ok=await bridge.jog(jogButton.dataset.motorJog);
+        if(!ok)notice('Teste não enviado. Verifique a conexão, a habilitação e se outro motor está em movimento.');
+      }catch(e){notice('Falha no teste do motor. Confira o Bluetooth.');}
+      finally{jogButton.disabled=false;}
+      return;
+    }
     if(event.target.closest('[data-action="reset-response"]')){
       opts.curve=1;opts.sensitivity=1;opts.motorSensitivity=[1,.85,.75,.65];persist();updateControlPro();notice('Resposta padrão anti-tremor restaurada.');
     }
