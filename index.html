@@ -566,6 +566,18 @@ body.game-mode.landscape-auto .grip-key{min-height:32px;padding:4px 3px}
 body.game-mode.landscape-auto .grip-full-btn{min-height:22px;font-size:7px;padding:2px}
 body.game-mode.landscape-auto .grip-section{gap:3px}
 }
+
+/* v5.5 — single accessible pair of gripper controls */
+.grip-section .grip-buttons{margin-top:8px}
+.grip-section .grip-key{position:relative;touch-action:manipulation}
+.grip-section .grip-key:disabled{cursor:not-allowed;opacity:.5}
+.grip-section .grip-key.running,.grip-section .grip-key:disabled.running{border-color:#84e6cc;background:#175a50;opacity:.85}
+.grip-auto-status{margin-top:7px}
+.grip-power-guide{margin-top:14px;border:1px solid #4e6b8b;border-radius:13px;padding:13px;background:#0e2036}
+.grip-power-guide strong{font-size:12px;color:#bcefdc}
+.grip-power-guide p{color:#b1c6df;font-size:11px;line-height:1.7;margin:8px 0 0}
+.grip-power-guide b{color:#e4eefc}
+body.game-mode.landscape-auto .grip-key{min-height:46px}
 </style>
   <link rel="stylesheet" href="./studio.css">
   <script defer src="./studio.js"></script>
@@ -575,7 +587,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
   <header class="topbar">
     <div class="brandlock">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4v7M11 11h10l2 6-7 4-7-4 2-6Z"/><path d="M9 17 5 23l3 5 5-5M23 17l4 6-3 5-5-5"/><circle cx="16" cy="15" r="1.2" fill="currentColor"/></svg></div>
-      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.4</div></div>
+      <div><div class="brand-name">Robotbit <span style="color:#9eb7ff">Control</span></div><div class="brand-sub">MOBILE ROBOTICS · V5.5</div></div>
     </div>
     <div class="landscape-dock" id="landscapeDock" aria-label="Conexão no modo horizontal"></div>
     <div class="top-actions">
@@ -639,16 +651,12 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     <div class="panel" style="padding:16px 19px;margin-top:13px">
       <div class="landscape-console-head" aria-hidden="true"><span class="console-led"></span><span>GRIP CONTROL</span><span class="console-pin">P8</span></div>
       <div class="landscape-console-speed" aria-label="Ajuste rápido de precisão"><div class="landscape-mini-label">PRECISÃO</div><div id="landscapeSpeedSlot"></div></div>
-    <div class="grip-section"><div class="grip-label">CONTROLE RÁPIDO DA GARRA · P8</div>
+    <div class="grip-section"><div class="grip-label">GARRA · P8 · CURSO CALIBRADO</div>
         <div class="grip-buttons">
-          <button class="grip-key" type="button" id="openGrip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 12H3m0 0 3-3m-3 3 3 3M14 12h7m0 0-3-3m3 3-3 3"/></svg> Abrir garra</button>
-          <button class="grip-key" type="button" id="closeGrip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h7m0 0-3-3m3 3-3 3m11-3h-7m0 0 3-3m-3 3 3 3"/></svg> Fechar garra</button>
+          <button class="grip-key" type="button" id="openGrip" title="Toque para abrir até o limite programado" aria-describedby="gripAutoStatus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 12H3m0 0 3-3m-3 3 3 3M14 12h7m0 0-3-3m3 3-3 3"/></svg> Abrir garra</button>
+          <button class="grip-key" type="button" id="closeGrip" title="Toque para fechar até o limite programado" aria-describedby="gripAutoStatus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h7m0 0-3-3m3 3-3 3m11-3h-7m0 0 3-3m-3 3 3 3"/></svg> Fechar garra</button>
         </div>
-        <div class="grip-full-actions" aria-label="Curso completo da garra">
-          <button type="button" id="fullOpenGrip" class="grip-full-btn" disabled>↔ Abrir 100%*</button>
-          <button type="button" id="fullCloseGrip" class="grip-full-btn" disabled>↦ Fechar 100%*</button>
-        </div>
-        <div class="grip-auto-status" role="status" id="gripAutoStatus">* Até o limite calibrado no firmware. Abertura física não medida.</div>
+        <div class="grip-auto-status" role="status" id="gripAutoStatus">Toque para abrir/fechar até o limite calibrado. Use o joystick direito para ajustes finos. A força não é regulada pelo site.</div>
       </div>
       <div class="landscape-console-foot" aria-hidden="true">SEGURE PARA MOVIMENTAR</div>
     </div>
@@ -719,6 +727,12 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
         <div id="gripFirmwareStatus" class="grip-firmware-status">Aguardando conexão da placa.</div>
         <a href="https://github.com/Pepeu2010/robotbit-control/blob/main/firmware/README.md" target="_blank" rel="noopener noreferrer">Como calibrar a abertura física com segurança</a>
       </div>
+      <div class="grip-power-guide">
+        <strong>Garra fraca? Verifique antes de aumentar o ângulo.</strong>
+        <p><b>Se não fecha o suficiente:</b> calibre gradualmente GARRA_FECHADA no firmware v6, sem pressionar o batente mecânico.</p>
+        <p><b>Se fecha, mas não segura:</b> confira a fonte/bateria da Robotbit, tensão e corrente adequadas ao servo, fixação e comprimento da alavanca. O site não aumenta torque elétrico.</p>
+        <p><b>Se treme, estala, esquenta ou reinicia:</b> interrompa imediatamente. Pode haver travamento, alimentação insuficiente ou esforço excessivo.</p>
+      </div>
       <p class="microcopy">Essas opções ajustam os comandos no celular e ficam salvas neste navegador. <strong>Não são limites físicos dos motores.</strong> Teste devagar após inverter qualquer eixo.</p>
       <button type="button" id="resetPrefs" class="btn secondary" style="margin-top:13px">Restaurar ajustes</button>
     </div>
@@ -738,7 +752,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     </div>
   </section>
   <button type="button" class="estop active" id="estop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="m12 3 9 16a2 2 0 0 1-1.7 3H4.7A2 2 0 0 1 3 19L12 3Z"/><path d="M12 9v5m0 4h.01"/></svg><span>CONTROLE BLOQUEADO</span></button>
-  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.4</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
+  <footer class="footer"><span><strong>ROBOTBIT CONTROL V5.5</strong> · Projetado para micro:bit + Robotbit</span><span>Parada por software: não corta a alimentação dos servos.</span></footer>
 </main>
 
 <div class="help-overlay" id="iphoneHelpOverlay" hidden>
@@ -828,7 +842,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
   const firmwareSelect=$('gripFirmwareSelect');
   const firmwareStatus=$('gripFirmwareStatus');
   const gripStatus=$('gripAutoStatus');
-  const fullOpen=$('fullOpenGrip'),fullClose=$('fullCloseGrip');
+  const fullOpen=$('openGrip'),fullClose=$('closeGrip');
   const gripAuto={token:0,running:false,waitingAck:false,waitTimer:null,command:''};
   let firmwareDetected=false;
   const firmwarePrefKey='robotbit-grip-fw-v53';
@@ -1393,8 +1407,9 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     fullClose.disabled=!connected||!armed||gripAuto.running;
     fullOpen.classList.toggle('running',gripAuto.running&&gripAuto.command==='open');
     fullClose.classList.toggle('running',gripAuto.running&&gripAuto.command==='close');
-    ui.openGrip.disabled=gripAuto.running||!armed;
-    ui.closeGrip.disabled=gripAuto.running||!armed;
+    // Os mesmos dois botões executam o curso completo e nunca desbloqueiam motores.
+    ui.openGrip.disabled=!connected||!armed||gripAuto.running;
+    ui.closeGrip.disabled=!connected||!armed||gripAuto.running;
     ui.stop.classList.toggle('active',!armed);
     ui.stop.querySelector('span').textContent=armed?'PARAR E BLOQUEAR':'CONTROLE BLOQUEADO';
     $('liveBadge').textContent=armed?'MOVIMENTO ATIVO':'BLOQUEADO';
@@ -1721,7 +1736,7 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
     },{passive:false});
   }
 
-  // Botões de curso completo. Nenhum comando habilita o robô automaticamente.
+  // Botões únicos de curso completo. Nenhum comando habilita o robô automaticamente.
   // Firmware antigo recebe no máximo vinte incrementos de 1° (faixa original 80..100).
   // Firmware v6 recebe A/Z e move até os extremos calibrados no micro:bit.
   const delayGrip=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -1792,21 +1807,10 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
   fullOpen.addEventListener('click',()=>{void fullGrip('open');});
   fullClose.addEventListener('click',()=>{void fullGrip('close');});
 
-  function bindGrip(id,dir) {
-    const button=$(id);
-    button.addEventListener('pointerdown',ev=>{
-      if(!armed||gripAuto.running)return;
-      if(ev.pointerType==='mouse'&&ev.button!==0)return;
-      ev.preventDefault();
-      try{button.setPointerCapture(ev.pointerId);}catch(e){}
-      gripOverride=dir;v5State.lastInput=Date.now();render();
-    });
-    const release=()=>{if(gripOverride===dir)gripOverride=0;render();};
-    button.addEventListener('pointerup',release);
-    button.addEventListener('pointercancel',release);
-    button.addEventListener('lostpointercapture',release);
-  }
-  bindGrip('openGrip',-1);bindGrip('closeGrip',1);
+  // Botões unificados: toque = curso calibrado. O eixo P8 do joystick
+  // continua disponível para ajuste manual graduado, sem duplicação de ações.
+  fullOpen.addEventListener('pointerdown',()=>{v5State.lastInput=Date.now();},{passive:true});
+  fullClose.addEventListener('pointerdown',()=>{v5State.lastInput=Date.now();},{passive:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   window.addEventListener('blur',()=>{if(armed)stop();});
   if (!supportedBluetooth() && !isIOS) {
