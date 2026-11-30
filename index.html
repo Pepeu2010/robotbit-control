@@ -1719,11 +1719,91 @@ body.game-mode.landscape-auto .grip-section{gap:3px}
       if(armed&&(pads.left.id!==null||pads.right.id!==null))ev.preventDefault();
     },{passive:false});
   }
+
+  // Botões de curso completo. Nenhum comando habilita o robô automaticamente.
+  // Firmware antigo recebe no máximo vinte incrementos de 1° (faixa original 80..100).
+  // Firmware v6 recebe A/Z e move até os extremos calibrados no micro:bit.
+  const delayGrip=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function fullGrip(direction){
+    if(!connected||!armed||gripAuto.running){
+      toast('Conecte e habilite a micro:bit antes de comandar a garra.');
+      return;
+    }
+    const token=++gripAuto.token;
+    gripAuto.running=true;
+    gripAuto.command=direction;
+    gripAuto.waitingAck=false;
+    resetAxes();
+    render();
+    const opening=direction==='open';
+    const version=isV6Firmware()?'v6':'legacy';
+    const command=opening?'O':'C';
+    setGripStatus((opening?'Abrindo':'Fechando')+' até o limite configurado...');
+    emitV5('grip',{phase:'start',mode:version,direction,at:Date.now()});
+    if(version==='v6'){
+      gripAuto.waitingAck=true;
+      const ok=await write(opening?'A':'Z');
+      if(token!==gripAuto.token)return;
+      if(!ok){
+        finishGripAuto('Falha ao iniciar. Confira Bluetooth e firmware v6.');
+        return;
+      }
+      // GRIP_OK significa que o ALVO programado foi alcançado, nao que houve medicao mecanica.
+      if(gripAuto.running){
+        setGripStatus('Comando enviado ao firmware v6. Aguardando retorno da micro:bit...');
+        gripAuto.waitTimer=setTimeout(()=>{
+          if(token!==gripAuto.token)return;
+          finishGripAuto('Sem confirmação UART de término. Verifique a garra fisicamente e os limites calibrados.');
+          emitV5('grip',{phase:'timeout',mode:'v6',direction,at:Date.now()});
+        },11000);
+      }
+      return;
+    }
+    const previousSpeed=ui.speed.value;
+    ui.speed.value='1';render();
+    try{
+      if(!await write('1'))throw new Error('Falha ao definir passo de segurança');
+      await delayGrip(130);
+      let count=0;
+      for(let i=0;i<20;i++){
+        if(token!==gripAuto.token||!connected||!armed||document.hidden)return;
+        if(!await write(command))throw new Error('Falha durante a transmissão');
+        count++;
+        setGripStatus((opening?'Abrindo':'Fechando')+' · '+count+'/20 passos do firmware antigo');
+        if(i<19)await delayGrip(120);
+      }
+      if(token!==gripAuto.token||!connected||!armed)return;
+      if(previousSpeed!=='1'){
+        ui.speed.value=previousSpeed;render();
+        await write(previousSpeed);
+      }
+      if(token!==gripAuto.token||!connected||!armed)return;
+      finishGripAuto('Curso do receptor antigo solicitado (80°–100°). Abertura física completa exige calibrar o firmware.');
+      emitV5('grip',{phase:'sent',mode:'legacy',direction,commands:count,at:Date.now()});
+    }catch(error){
+      console.error('Curso da garra interrompido:',error);
+      if(token===gripAuto.token){
+        finishGripAuto('Falha no curso. Movimentos bloqueados por segurança.');
+        void stop();
+      }
+    }
+  }
+  fullOpen.addEventListener('click',()=>{void fullGrip('open');});
+  fullClose.addEventListener('click',()=>{void fullGrip('close');});
+
   function bindGrip(id,dir) {
     const button=$(id);
-    button.addEventListener('pointerdown',ev=>{if(!armed)return;ev.preventDefault();button.setPointerCapture(ev.pointerId);gripOverride=dir;render();});
-    const release=()=>{gripOverride=0;render();};
-    button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',release);
+    button.addEventListener('pointerdown',ev=>{
+      if(!armed||gripAuto.running)return;
+      if(ev.pointerType==='mouse'&&ev.button!==0)return;
+      ev.preventDefault();
+      try{button.setPointerCapture(ev.pointerId);}catch(e){}
+      gripOverride=dir;v5State.lastInput=Date.now();render();
+    });
+    const release=()=>{if(gripOverride===dir)gripOverride=0;render();};
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+    button.addEventListener('lostpointercapture',release);
   }
   bindGrip('openGrip',-1);bindGrip('closeGrip',1);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
