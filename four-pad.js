@@ -144,11 +144,11 @@
     }
   }
   connect.addEventListener('click',()=>{
-    // DOM click is invoked in the original user gesture for Web Bluetooth.
-    const btn=$('connect');if(btn&&!btn.disabled)btn.click();
+    // Direct requestDevice in the original user gesture, including Safari/beacio.
+    if(!connect.disabled)void bridge.connect();
   });
   enable.addEventListener('click',()=>{
-    const btn=$('enable');if(btn&&!btn.disabled)btn.click();
+    if(!enable.disabled)void bridge.enable();
   });
   disconnect.addEventListener('click',()=>{
     window.RobotbitFourAxes.reset();
