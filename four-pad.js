@@ -5,7 +5,7 @@
   if(!bridge){console.error('Robotbit: BLE engine unavailable; previous UI preserved.');return;}
   const $=id=>document.getElementById(id);
   const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-  const values=[0,0,0,0],pointers=[null,null,null,null];
+  const values=[0,0,0,0],pointers=[null,null,null,null],motionEpoch=[0,0,0,0];
   const motors=[
     {name:'BASE',pin:'P12',number:'01',axis:'x',negative:'ESQUERDA',positive:'DIREITA',color:'#80e7d1'},
     {name:'BRAÇO',pin:'P13',number:'02',axis:'y',negative:'TRÁS',positive:'FRENTE',color:'#8eafff'},
@@ -96,6 +96,8 @@
     function paint(next,fromInput=false){
       const v=clamp(next,-1,1);
       if(v===values[i]&&geometry)return;
+      if(v===0&&values[i]!==0||v!==0&&values[i]!==0&&Math.sign(v)!==Math.sign(values[i]))
+        motionEpoch[i]++;
       values[i]=v;
       if(!frame)frame=requestAnimationFrame(draw);
       if(fromInput){
@@ -165,7 +167,7 @@
   ].join('');
   app.appendChild(overlay);
   window.RobotbitFourAxes={
-    active:true,values,pointers,
+    active:true,values,pointers,motionEpoch,
     reset(){
       for(let i=0;i<4;i++){
         pointers[i]=null;
